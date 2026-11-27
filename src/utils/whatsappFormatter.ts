@@ -27,6 +27,20 @@ const applyWhatsAppSignature = (rawText: string): string => {
 const getClosedStatusEmoji = (status?: string): string =>
   String(status || '').trim().toUpperCase() === 'CLOSED' ? '✅' : '🅾️';
 
+const isCompanyBrandVisible = (): boolean =>
+  getAppSettings().general.showCompanyLogoAndName !== false;
+
+const getWaBrandFooter = (withMtbu = true): string => {
+  const general = getAppSettings().general;
+  if (general.showCompanyLogoAndName !== false) {
+    const company = general.companyName || 'PT. Pamapersada Nusantara';
+    return withMtbu
+      ? `_Aplikasi Plant 2 MTBU - ${company}_`
+      : `_Aplikasi Plant 2 - ${company}_`;
+  }
+  return withMtbu ? '_Aplikasi Plant 2 MTBU_' : '_Aplikasi Plant 2_';
+};
+
 export const getUnitBacklogAndActivityPhotos = (
   codeUnit: string,
   backlogsList?: BacklogItem[],
@@ -442,7 +456,7 @@ ${bap.estimasiPekerjaan}
 ${bap.catatanTambahan ? `\n📝 *Catatan Tambahan:*\n${bap.catatanTambahan}` : ''}
 ${photoCount > 0 ? `\n📷 *DOKUMENTASI FOTO:* Terlampir ${photoCount} Foto Dokumentasi` : ''}
 ---------------------------------------
-_Aplikasi Plant 2 - PT. Pamapersada Nusantara_`;
+${getWaBrandFooter(false)}`;
 };
 
 const normalizeRigidChecklistItems = (items: ChecklistItemStatus[] = []): ChecklistItemStatus[] => {
@@ -612,7 +626,7 @@ ${backlogSectionText}
 ${activitySectionText}
 ${linkedPhotos.length > 0 ? `\n📷 *DOKUMENTASI FOTO (BACKLOG & ADD ACTIVITY):* Terlampir ${linkedPhotos.length} Foto` : ''}
 ---------------------------------------
-_Aplikasi Plant 2 MTBU - PT. Pamapersada Nusantara_`;
+${getWaBrandFooter(true)}`;
 };
 
 export const formatDailyArticWhatsApp = (
@@ -704,7 +718,7 @@ ${backlogSectionText}
 ${activitySectionText}
 ${linkedPhotos.length > 0 ? `\n📷 *DOKUMENTASI FOTO (BACKLOG & ADD ACTIVITY):* Terlampir ${linkedPhotos.length} Foto` : ''}
 ---------------------------------------
-_Aplikasi Plant 2 MTBU - PT. Pamapersada Nusantara_`;
+${getWaBrandFooter(true)}`;
 };
 
 export const formatBacklogWhatsApp = (bl: BacklogItem): string => {
@@ -746,7 +760,7 @@ ${bl.deskripsiBacklog}
 ${partsText}
 ${photoCount > 0 ? `\n📷 *DOKUMENTASI FOTO:* Terlampir ${photoCount} Foto Part / Kerusakan` : ''}
 ---------------------------------------
-_Aplikasi Plant 2 MTBU - PT. Pamapersada Nusantara_`;
+${getWaBrandFooter(true)}`;
 };
 
 export const formatActivityWhatsApp = (act: AddActivityItem): string => {
@@ -769,7 +783,7 @@ ${act.deskripsiAktivitas}
 ${act.action}
 ${photoCount > 0 ? `\n📷 *DOKUMENTASI FOTO:* Terlampir ${photoCount} Foto Progres Pekerjaan` : ''}
 ---------------------------------------
-_Aplikasi Plant 2 MTBU - PT. Pamapersada Nusantara_`;
+${getWaBrandFooter(true)}`;
 };
 
 export interface ModuleAchievementWhatsAppStat {
@@ -846,8 +860,12 @@ export const formatDashboardAchievementWhatsApp = (s: DashboardAchievementSummar
       ? `*${s.achievementRate.toFixed(1)}%* (${s.dailyTotalRealized ?? s.inspectedUnitsCount}/${s.dailyPlanned} Unit | Plan: ${s.dailyPlannedRealized ?? 0}, Tambahan: ${s.dailyUnplanned ?? 0})`
       : `*${s.achievementRate.toFixed(1)}%* (${s.inspectedUnitsCount}/${s.totalUnits} Unit)`;
 
-  return `📊 *DASHBOARD PENCAPAIAN & MONITORING PLANT 2* 📊
-*PT. PAMAPERSADA NUSANTARA - MTBU*
+  const showCompanyBrand = isCompanyBrandVisible();
+  const companyBanner = showCompanyBrand
+    ? `\n*${getAppSettings().general.companyName || 'PT. PAMAPERSADA NUSANTARA'} - MTBU*`
+    : '';
+
+  return `📊 *DASHBOARD PENCAPAIAN & MONITORING PLANT 2* 📊${companyBanner}
 ---------------------------------------
 📅 *Periode:* ${s.periodType} (${s.periodLabel})
 _(Syarat: HM Unit Terisi > 0 | Plan + Tambahan)_
@@ -882,5 +900,5 @@ ${statusEmoji} *Pencapaian Daily Check:* ${dailyRatioText}
 ---------------------------------------
 ${uninspectedText}
 ---------------------------------------
-_Dilaporkan via Sistem Aplikasi Plant 2 MTBU - PAMA_`;
+${showCompanyBrand ? '_Dilaporkan via Sistem Aplikasi Plant 2 MTBU - PAMA_' : '_Dilaporkan via Sistem Aplikasi Plant 2 MTBU_'}`;
 };

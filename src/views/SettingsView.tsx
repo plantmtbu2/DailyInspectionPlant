@@ -644,6 +644,32 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     className="w-4 h-4 accent-[#facc15]"
                   />
                 </label>
+
+                <label className="flex items-center justify-between p-2 rounded bg-[#111113] border border-[rgba(242,239,235,0.1)] cursor-pointer">
+                  <div className="pr-2">
+                    <span className="block text-[11px] text-[rgba(242,239,235,0.85)]">
+                      Tampilkan Logo &amp; Tulisan PT. PAMAPERSADA NUSANTARA
+                    </span>
+                    <span className="block text-[10px] text-[rgba(242,239,235,0.45)]">
+                      Khusus Admin: atur tampil/sembunyi di seluruh aplikasi, PDF &amp; WA
+                    </span>
+                  </div>
+                  <input
+                    type="checkbox"
+                    checked={settings.general.showCompanyLogoAndName !== false}
+                    onChange={e => {
+                      const next = e.target.checked;
+                      updateGeneral({ showCompanyLogoAndName: next });
+                      onShowToast(
+                        next
+                          ? 'Logo & tulisan PT. PAMAPERSADA NUSANTARA ditampilkan di seluruh aplikasi'
+                          : 'Logo & tulisan PT. PAMAPERSADA NUSANTARA disembunyikan',
+                        'success'
+                      );
+                    }}
+                    className="w-4 h-4 accent-[#facc15] shrink-0"
+                  />
+                </label>
               </div>
             </div>
           </div>
@@ -1363,6 +1389,57 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   className="w-full bg-[#111113] border border-[rgba(242,239,235,0.2)] rounded px-2.5 py-1.5 text-[#f2efeb] outline-none"
                 />
               </div>
+              <div className="col-span-2">
+                <label className="block text-[10px] text-[rgba(242,239,235,0.5)] uppercase mb-1">
+                  Nama Perusahaan (Company Name)
+                </label>
+                <input
+                  type="text"
+                  value={settings.general.companyName}
+                  onChange={e => updateGeneral({ companyName: e.target.value })}
+                  placeholder="PT PAMAPERSADA NUSANTARA"
+                  className="w-full bg-[#111113] border border-[rgba(242,239,235,0.2)] rounded px-2.5 py-1.5 text-[#f2efeb] uppercase outline-none"
+                />
+              </div>
+            </div>
+
+            {/* Admin-only Company Logo & Name Visibility Control */}
+            <div className="p-3 rounded bg-[#111113] border border-[rgba(242,239,235,0.14)] flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+              <div className="space-y-0.5">
+                <div className="flex items-center space-x-2">
+                  {settings.general.showCompanyLogoAndName !== false ? (
+                    <Eye className="w-4 h-4 text-[#4ade80] shrink-0" />
+                  ) : (
+                    <EyeOff className="w-4 h-4 text-[#fb7185] shrink-0" />
+                  )}
+                  <span className="text-xs font-mono font-bold text-[#f2efeb]">
+                    Logo &amp; Tulisan PT. PAMAPERSADA NUSANTARA
+                  </span>
+                </div>
+                <p className="text-[10px] font-mono text-[rgba(242,239,235,0.55)]">
+                  Khusus Admin: menampilkan atau menyembunyikan seluruh logo &amp; tulisan perusahaan pada Login, Sidebar, Header, Print PDF, dan Share WhatsApp.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  const next = !(settings.general.showCompanyLogoAndName !== false);
+                  updateGeneral({ showCompanyLogoAndName: next });
+                  onShowToast(
+                    next
+                      ? 'Logo & tulisan PT. PAMAPERSADA NUSANTARA ditampilkan di seluruh aplikasi'
+                      : 'Logo & tulisan PT. PAMAPERSADA NUSANTARA disembunyikan',
+                    'success'
+                  );
+                }}
+                className={`px-3 py-1.5 rounded font-mono font-bold text-[11px] uppercase tracking-wider border transition shrink-0 ${
+                  settings.general.showCompanyLogoAndName !== false
+                    ? 'bg-[#4ade80]/15 text-[#4ade80] border-[#4ade80]/40 hover:bg-[#4ade80]/25'
+                    : 'bg-[#fb7185]/15 text-[#fb7185] border-[#fb7185]/40 hover:bg-[#fb7185]/25'
+                }`}
+              >
+                {settings.general.showCompanyLogoAndName !== false ? 'DITAMPILKAN' : 'DISEMBUNYIKAN'}
+              </button>
             </div>
 
             <div className="pt-2 flex items-center justify-between text-xs font-mono">

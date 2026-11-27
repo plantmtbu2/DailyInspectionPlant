@@ -148,23 +148,30 @@ export const Sidebar: React.FC<SidebarProps> = ({
       {/* Brand Section */}
       <div className="mb-7 pb-4 border-b border-[rgba(242,239,235,0.08)]">
         <div className="flex items-center space-x-3 mb-2">
-          <div className="w-10 h-10 rounded bg-[#18181b] p-1 border border-[rgba(242,239,235,0.15)] flex items-center justify-center shrink-0">
-            <img
-              src="/assets/aistudio/PAMA_SMALL_4167d1d0.png"
-              alt="PAMA Logo"
-              className="max-h-full max-w-full object-contain"
-              onError={e => {
-                // fallback if asset path is relative to public
-                (e.target as HTMLImageElement).src = 'assets/aistudio/PAMA_SMALL_4167d1d0.png';
-              }}
-            />
-          </div>
-          <div>
+          {settings.general.showCompanyLogoAndName !== false && (
+            <div className="w-10 h-10 rounded bg-[#18181b] p-1 border border-[rgba(242,239,235,0.15)] flex items-center justify-center shrink-0">
+              <img
+                src="/assets/aistudio/PAMA_SMALL_4167d1d0.png"
+                alt="PAMA Logo"
+                className="max-h-full max-w-full object-contain"
+                onError={e => {
+                  // fallback if asset path is relative to public
+                  (e.target as HTMLImageElement).src = 'assets/aistudio/PAMA_SMALL_4167d1d0.png';
+                }}
+              />
+            </div>
+          )}
+          <div className="min-w-0">
             <h1 className="font-syne font-extrabold text-xl tracking-tight text-[#f2efeb] uppercase leading-none">
               {settings.general.appBrandPrefix}
               <span className="text-[#facc15]">{settings.general.appBrandAccent}</span>
             </h1>
-            <p className="text-[10px] font-mono tracking-wider text-[rgba(242,239,235,0.5)] uppercase mt-1">
+            {settings.general.showCompanyLogoAndName !== false && (
+              <p className="text-[9px] font-mono font-bold tracking-wider text-[#facc15]/85 uppercase mt-1 truncate">
+                {settings.general.companyName || 'PT. PAMAPERSADA NUSANTARA'}
+              </p>
+            )}
+            <p className="text-[10px] font-mono tracking-wider text-[rgba(242,239,235,0.5)] uppercase mt-0.5 truncate">
               {settings.general.appSubtitle}
             </p>
           </div>

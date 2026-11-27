@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
+import { useSettings } from '../context/SettingsContext';
 import { UserRole } from '../types';
 
 interface LoginScreenProps {
@@ -22,6 +23,8 @@ interface LoginScreenProps {
 export const LoginScreen: React.FC<LoginScreenProps> = ({ onSuccess }) => {
   const { login } = useAuth();
   const { theme, toggleTheme } = useTheme();
+  const { settings } = useSettings();
+  const showCompanyBrand = settings.general.showCompanyLogoAndName !== false;
 
   const [selectedRole, setSelectedRole] = useState<UserRole>('admin');
   const [adminName, setAdminName] = useState('');
@@ -76,28 +79,33 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onSuccess }) => {
       {/* Top Bar with Brand & Theme Toggle */}
       <div className="w-full px-6 py-4 flex items-center justify-between border-b border-[rgba(242,239,235,0.08)] bg-[#18181b]/60 backdrop-blur z-20">
         <div className="flex items-center space-x-3">
-          <div className="w-9 h-9 rounded bg-[#18181b] p-1 border border-[rgba(242,239,235,0.15)] flex items-center justify-center shrink-0">
-            <img
-              src="/assets/aistudio/PAMA_SMALL_4167d1d0.png"
-              alt="PAMA Logo"
-              className="max-h-full max-w-full object-contain"
-              onError={e => {
-                (e.target as HTMLImageElement).src = 'assets/aistudio/PAMA_SMALL_4167d1d0.png';
-              }}
-            />
-          </div>
+          {showCompanyBrand && (
+            <div className="w-9 h-9 rounded bg-[#18181b] p-1 border border-[rgba(242,239,235,0.15)] flex items-center justify-center shrink-0">
+              <img
+                src="/assets/aistudio/PAMA_SMALL_4167d1d0.png"
+                alt="PAMA Logo"
+                className="max-h-full max-w-full object-contain"
+                onError={e => {
+                  (e.target as HTMLImageElement).src = 'assets/aistudio/PAMA_SMALL_4167d1d0.png';
+                }}
+              />
+            </div>
+          )}
           <div>
             <div className="flex items-center space-x-2">
               <span className="font-syne font-extrabold text-sm tracking-tight text-[#f2efeb] uppercase">
-                PLANT<span className="text-[#facc15]">2</span>
+                {settings.general.appBrandPrefix}
+                <span className="text-[#facc15]">{settings.general.appBrandAccent}</span>
               </span>
               <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-[rgba(250,204,21,0.15)] text-[#facc15] border border-[rgba(250,204,21,0.3)]">
-                SITE MTBU
+                {settings.general.siteName}
               </span>
             </div>
-            <p className="text-[9px] font-mono tracking-wider text-[rgba(242,239,235,0.4)] uppercase">
-              PT PAMAPERSADA NUSANTARA
-            </p>
+            {showCompanyBrand && (
+              <p className="text-[9px] font-mono tracking-wider text-[rgba(242,239,235,0.4)] uppercase">
+                {settings.general.companyName || 'PT. PAMAPERSADA NUSANTARA'}
+              </p>
+            )}
           </div>
         </div>
 
@@ -294,7 +302,9 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onSuccess }) => {
 
       {/* Footer Branding */}
       <footer className="w-full py-3 px-6 text-center border-t border-[rgba(242,239,235,0.08)] text-[10px] font-mono text-[rgba(242,239,235,0.35)] uppercase tracking-wider bg-[#18181b]/40">
-        PLANT 2 HEAVY EQUIPMENT SYSTEM • PT PAMAPERSADA NUSANTARA SITE MTBU • 2026
+        {showCompanyBrand
+          ? `PLANT 2 HEAVY EQUIPMENT SYSTEM • ${settings.general.companyName || 'PT. PAMAPERSADA NUSANTARA'} ${settings.general.siteName} • 2026`
+          : `PLANT 2 HEAVY EQUIPMENT SYSTEM • ${settings.general.siteName} • 2026`}
       </footer>
     </div>
   );

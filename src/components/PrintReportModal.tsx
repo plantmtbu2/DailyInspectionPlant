@@ -30,7 +30,7 @@ import {
 import { getStoredSheetsConfig } from '../services/googleSheetsService';
 import { getBacklogs, getActivities } from '../services/storageService';
 import { WhatsAppGroupShareModal } from './WhatsAppGroupShareModal';
-import { getAppSettings } from '../services/settingsService';
+import { useSettings } from '../context/SettingsContext';
 
 type PrintableData =
   | { type: 'BAP'; data: BAPRecord }
@@ -54,6 +54,9 @@ export const PrintReportModal: React.FC<PrintReportModalProps> = ({
   allBacklogs,
   allActivities,
 }) => {
+  const { settings } = useSettings();
+  const showCompanyBrand = settings.general.showCompanyLogoAndName !== false;
+  const companyDisplayName = settings.general.companyName || 'PT.PAMAPERSADA NUSANTARA';
   const printCanvasRef = useRef<HTMLDivElement>(null);
   const [isGeneratingPDF, setIsGeneratingPDF] = useState(false);
   const [isSharing, setIsSharing] = useState(false);
@@ -422,7 +425,9 @@ export const PrintReportModal: React.FC<PrintReportModalProps> = ({
             <div>
               <h3 className="font-syne font-extrabold text-sm uppercase text-[#f2efeb]">Preview Dokumen Laporan</h3>
               <p className="text-[10px] font-mono text-[rgba(242,239,235,0.5)] hidden sm:block">
-                PT. PAMAPERSADA NUSANTARA - PLANT 2 MTBU
+                {showCompanyBrand
+                  ? `${companyDisplayName} - ${settings.general.siteName || 'PLANT 2 MTBU'}`
+                  : settings.general.siteName || 'PLANT 2 MTBU'}
               </p>
             </div>
           </div>
@@ -599,30 +604,34 @@ export const PrintReportModal: React.FC<PrintReportModalProps> = ({
             {/* Document Header */}
             <div className="border-b-2 border-slate-900 pb-4 mb-4 flex items-start justify-between">
               <div>
-                <div className="flex items-center space-x-2 text-slate-900">
-                  <div className="flex items-center space-x-2.5">
-                    <img
-                      src="/assets/aistudio/PAMA_SMALL_4167d1d0.png"
-                      alt="Logo PT Pamapersada Nusantara"
-                      className="h-11 w-auto object-contain"
-                    />
-                    <h1 className="text-base font-black tracking-tight uppercase">
-                      PT.PAMAPERSADA NUSANTARA
-                    </h1>
+                {showCompanyBrand && (
+                  <div className="flex items-center space-x-2 text-slate-900">
+                    <div className="flex items-center space-x-2.5">
+                      <img
+                        src="/assets/aistudio/PAMA_SMALL_4167d1d0.png"
+                        alt="Logo PT Pamapersada Nusantara"
+                        className="h-11 w-auto object-contain"
+                      />
+                      <h1 className="text-base font-black tracking-tight uppercase">
+                        {companyDisplayName}
+                      </h1>
+                    </div>
                   </div>
-                </div>
-                <p className="text-[11px] text-slate-600 font-semibold tracking-wide mt-0.5">
+                )}
+                <p className={`text-[11px] text-slate-600 font-semibold tracking-wide ${showCompanyBrand ? 'mt-0.5' : ''}`}>
                   PLANT MTBU 2
                 </p>
                 <p className="text-[10px] text-slate-500">
-                  {getAppSettings().reporting.pdfReportSubtitle || 'Mining Operations & Fleet Maintenance Support System'}
+                  {settings.reporting.pdfReportSubtitle || 'Mining Operations & Fleet Maintenance Support System'}
                 </p>
               </div>
 
               <div className="text-right text-[10px] text-slate-600 font-mono">
                 <span className="font-bold block text-slate-900 text-xs">
                   {report.type === 'BAP'
-                    ? 'FORM-BAP-PAMA-01'
+                    ? showCompanyBrand
+                      ? 'FORM-BAP-PAMA-01'
+                      : 'FORM-BAP-01'
                     : report.type === 'DAILY_RIGID'
                     ? report.data.qaType === 'DAILY_INSPECTION'
                       ? 'FORM-DAILY-RIGID-00'
@@ -635,7 +644,9 @@ export const PrintReportModal: React.FC<PrintReportModalProps> = ({
                       : report.data.qaType === 'QA7_FINAL'
                       ? 'FORM-QA7-ARTIC-04'
                       : 'FORM-QA1-ARTIC-03'
-                    : 'FORM-LOG-PAMA-05'}
+                    : showCompanyBrand
+                    ? 'FORM-LOG-PAMA-05'
+                    : 'FORM-LOG-05'}
                 </span>
                 <span>Revisi: 02 | Tanggal Cetak: {new Date().toLocaleDateString('id-ID')}</span>
               </div>

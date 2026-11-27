@@ -126,6 +126,7 @@ export interface AppSettings {
     appSubtitle: string;
     siteName: string;
     companyName: string;
+    showCompanyLogoAndName: boolean;
     defaultLandingTab: AppModuleId;
     showNavBadges: boolean;
   };
@@ -304,6 +305,7 @@ export const getDefaultAppSettings = (): AppSettings => ({
     appSubtitle: 'Heavy Equipment Systems',
     siteName: 'MTBU SITE',
     companyName: 'PT PAMAPERSADA NUSANTARA',
+    showCompanyLogoAndName: true,
     defaultLandingTab: 'daily-rigid',
     showNavBadges: true,
   },

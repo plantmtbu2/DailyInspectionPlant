@@ -192,23 +192,27 @@ export const Header: React.FC<HeaderProps> = ({
       <div className="w-full px-3 sm:px-5 py-2.5 flex items-center justify-between gap-2 sm:gap-3">
         {/* Brand - Visible when sidebar is hidden (HP / Tablet mode) */}
         <div className={`items-center space-x-2.5 shrink-0 ${isCompactNav ? 'flex' : 'hidden'}`}>
-          <div className="w-8 h-8 rounded bg-[#18181b] p-1 border border-[rgba(242,239,235,0.15)] flex items-center justify-center shrink-0">
-            <img
-              src="/assets/aistudio/PAMA_SMALL_4167d1d0.png"
-              alt="PAMA Logo"
-              className="max-h-full max-w-full object-contain"
-              onError={e => {
-                (e.target as HTMLImageElement).src = 'assets/aistudio/PAMA_SMALL_4167d1d0.png';
-              }}
-            />
-          </div>
+          {settings.general.showCompanyLogoAndName !== false && (
+            <div className="w-8 h-8 rounded bg-[#18181b] p-1 border border-[rgba(242,239,235,0.15)] flex items-center justify-center shrink-0">
+              <img
+                src="/assets/aistudio/PAMA_SMALL_4167d1d0.png"
+                alt="PAMA Logo"
+                className="max-h-full max-w-full object-contain"
+                onError={e => {
+                  (e.target as HTMLImageElement).src = 'assets/aistudio/PAMA_SMALL_4167d1d0.png';
+                }}
+              />
+            </div>
+          )}
           <div>
             <h1 className="font-syne font-extrabold text-sm tracking-tight text-[#f2efeb] uppercase leading-none">
               {settings.general.appBrandPrefix}
               <span className="text-[#facc15]">{settings.general.appBrandAccent}</span>
             </h1>
             <p className="text-[9px] font-mono tracking-wider text-[rgba(242,239,235,0.4)] uppercase">
-              {settings.general.appSubtitle}
+              {settings.general.showCompanyLogoAndName !== false
+                ? settings.general.companyName || settings.general.appSubtitle
+                : settings.general.appSubtitle}
             </p>
           </div>
         </div>
