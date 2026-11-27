@@ -7,6 +7,8 @@ import {
   BacklogItem,
   BacklogPart,
   AddActivityItem,
+  MOLRecord,
+  MOLPartItem,
   GoogleSheetsConfig,
   QAType,
 } from '../types';
@@ -124,7 +126,7 @@ function handleRequest(e) {
     }
 
     if (action === 'pullAll') {
-      var tabs = ['CODE_UNIT', 'BAP', 'DAILY_CHECK_RIGID', 'DAILY_CHECK_ARTIC', 'BACKLOG', 'ADD_ACTIVITIES'];
+      var tabs = ['CODE_UNIT', 'BAP', 'DAILY_CHECK_RIGID', 'DAILY_CHECK_ARTIC', 'BACKLOG', 'ADD_ACTIVITIES', 'MOL'];
       var result = {};
       tabs.forEach(function(tabName) {
         var sheet = ss.getSheetByName(tabName);
@@ -147,6 +149,7 @@ function handleRequest(e) {
       if (data.dailyArticList) writeTab(ss, 'DAILY_CHECK_ARTIC', data.dailyArticList, 51);
       if (data.backlogs) writeTab(ss, 'BACKLOG', data.backlogs, 15);
       if (data.activities) writeTab(ss, 'ADD_ACTIVITIES', data.activities, 9);
+      if (data.molList) writeTab(ss, 'MOL', data.molList, 13);
 
       return jsonResponse({
         status: 'success',
@@ -207,7 +210,8 @@ function ensureAllTabs(ss) {
     { name: 'DAILY_CHECK_RIGID', headers: rigidHeaders },
     { name: 'DAILY_CHECK_ARTIC', headers: articHeaders },
     { name: 'BACKLOG', headers: ['ID', 'Code Unit', 'MO Backlog', 'Nomor Reservasi', 'Deskripsi Backlog', 'Part Number Utama', 'Deskripsi Part Utama', 'Qty Utama', 'Rincian Semua Spareparts (Item per Item)', 'Sumber Temuan', 'Status', 'Tanggal Temuan', 'PIC', 'Dibuat Pada', 'Foto Backlog'] },
-    { name: 'ADD_ACTIVITIES', headers: ['ID', 'Code Unit', 'Deskripsi Aktivitas', 'Tindakan (Action)', 'Status', 'Tanggal Temuan', 'PIC Mekanik', 'Dibuat Pada', 'Foto Aktivitas'] }
+    { name: 'ADD_ACTIVITIES', headers: ['ID', 'Code Unit', 'Deskripsi Aktivitas', 'Tindakan (Action)', 'Status', 'Tanggal Temuan', 'PIC Mekanik', 'Dibuat Pada', 'Foto Aktivitas'] },
+    { name: 'MOL', headers: ['ID', 'CN', 'HM', 'DATE', 'NOTIF/MO', 'MO DESCRIPTION', 'ORIGINATOR', 'MECHANIC', 'PART NAME', 'PART NUMBER', 'JUMLAH', 'FOTO MOL', 'DIBUAT PADA'] }
   ];
 
   defs.forEach(function(d) {
@@ -409,6 +413,22 @@ export const ADD_ACTIVITIES_SHEET_HEADERS = [
   'Foto Aktivitas',
 ];
 
+export const MOL_SHEET_HEADERS = [
+  'ID',
+  'CN',
+  'HM',
+  'DATE',
+  'NOTIF/MO',
+  'MO DESCRIPTION',
+  'ORIGINATOR',
+  'MECHANIC',
+  'PART NAME',
+  'PART NUMBER',
+  'JUMLAH',
+  'FOTO MOL',
+  'DIBUAT PADA',
+];
+
 const MAX_SHEET_CELL_CHARS = 48000;
 
 const isValidPhotoString = (val?: string): boolean => {
@@ -603,6 +623,47 @@ export const buildCodeUnitSheetRow = (u: CodeUnit): (string | number)[] => [
   serializePhotos(u.photoUrls, u.photoUrl),
 ];
 
+export const buildMolSheetRow = (m: MOLRecord): (string | number)[] => {
+  const originatorsText = (m.originators || [])
+    .map(s => s.trim())
+    .filter(Boolean)
+    .map((s, idx) => `${idx + 1}. ${s}`)
+    .join('\n');
+
+  const mechanicsText = (m.mechanics || [])
+    .map(s => s.trim())
+    .filter(Boolean)
+    .map((s, idx) => `${idx + 1}. ${s}`)
+    .join('\n');
+
+  const parts = m.parts && m.parts.length > 0 ? m.parts : [];
+  const partNamesText = parts
+    .map((p, idx) => `${idx + 1}. ${(p.partName || '-').trim()}`)
+    .join('\n');
+  const partNumbersText = parts
+    .map((p, idx) => `${idx + 1}. ${(p.partNumber || '-').trim()}`)
+    .join('\n');
+  const jumlahText = parts
+    .map((p, idx) => `${idx + 1}. ${p.jumlah ?? 1}`)
+    .join('\n');
+
+  return [
+    m.id,
+    m.cn,
+    m.hm || 0,
+    m.date,
+    m.notifMo,
+    m.moDescription,
+    originatorsText,
+    mechanicsText,
+    partNamesText,
+    partNumbersText,
+    jumlahText,
+    serializePhotos(m.photoUrls, m.photoUrl),
+    m.createdAt || new Date().toISOString(),
+  ];
+};
+
 /**
  * Creates a formatted Google Spreadsheet with all required tabs and column headers
  */
@@ -651,6 +712,12 @@ export const createMaintenanceSpreadsheet = async (sheetTitle = 'FleetCheck_Mini
         properties: {
           title: 'ADD_ACTIVITIES',
           gridProperties: { rowCount: 500, columnCount: 12, frozenRowCount: 1 },
+        },
+      },
+      {
+        properties: {
+          title: 'MOL',
+          gridProperties: { rowCount: 500, columnCount: 15, frozenRowCount: 1 },
         },
       },
     ],
@@ -717,6 +784,10 @@ export const initializeSheetHeaders = async (spreadsheetId: string, token: strin
       range: 'ADD_ACTIVITIES!A1:I1',
       values: [ADD_ACTIVITIES_SHEET_HEADERS],
     },
+    {
+      range: 'MOL!A1:M1',
+      values: [MOL_SHEET_HEADERS],
+    },
   ];
 
   await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${spreadsheetId}/values:batchUpdate`, {
@@ -752,6 +823,7 @@ export const ensureAllTabsExist = async (spreadsheetId: string, token: string) =
       'DAILY_CHECK_ARTIC',
       'BACKLOG',
       'ADD_ACTIVITIES',
+      'MOL',
     ];
     const missingTabs = requiredTabs.filter(t => !existingTitles.includes(t));
 
@@ -1248,6 +1320,63 @@ const parseActivityRows = (rows: any[][]): AddActivityItem[] => {
   return dedupeSheetRows(parsed);
 };
 
+const splitNumberedSheetList = (rawVal: any): string[] => {
+  const str = String(rawVal ?? '').trim();
+  if (!str) return [];
+  const lines = str.includes('\n') ? str.split(/\r?\n/) : str.split(/\s*;\s*/);
+  return lines
+    .map(line => line.replace(/^\s*\d+\.\s*/, '').trim())
+    .filter(Boolean);
+};
+
+const parseMolRows = (rows: any[][]): MOLRecord[] => {
+  const parsed = rows
+    .filter(r => r && r[0] && r[1])
+    .map(r => {
+      const originators = splitNumberedSheetList(r[6]);
+      const mechanics = splitNumberedSheetList(r[7]);
+      const partNames = splitNumberedSheetList(r[8]);
+      const partNumbers = splitNumberedSheetList(r[9]);
+      const jumlahs = splitNumberedSheetList(r[10]);
+
+      const maxParts = Math.max(partNames.length, partNumbers.length, jumlahs.length);
+      const parts: MOLPartItem[] = [];
+      for (let i = 0; i < maxParts; i++) {
+        const pn = partNames[i] && partNames[i] !== '-' ? partNames[i] : '';
+        const pnum = partNumbers[i] && partNumbers[i] !== '-' ? partNumbers[i] : '';
+        const rawQty = jumlahs[i] !== undefined ? jumlahs[i] : '1';
+        const parsedQty = rawQty !== '' && !isNaN(Number(rawQty)) ? Number(rawQty) : rawQty || 1;
+        if (pn || pnum) {
+          parts.push({
+            id: `mol-part-${i}-${String(r[0])}`,
+            partName: pn,
+            partNumber: pnum,
+            jumlah: parsedQty,
+          });
+        }
+      }
+
+      const photos = parsePhotos(r[11]);
+
+      return {
+        id: String(r[0]),
+        cn: String(r[1] || '').toUpperCase(),
+        hm: Number(r[2]) || 0,
+        date: String(r[3] || new Date().toISOString().slice(0, 10)),
+        notifMo: String(r[4] || ''),
+        moDescription: String(r[5] || ''),
+        originators: originators.length > 0 ? originators : [],
+        mechanics: mechanics.length > 0 ? mechanics : [],
+        parts,
+        photoUrl: photos.photoUrl,
+        photoUrls: photos.photoUrls,
+        syncedToSheets: true,
+        createdAt: String(r[12] || new Date().toISOString()),
+      };
+    });
+  return dedupeSheetRows(parsed);
+};
+
 /**
  * PUSH (KIRIM DATA) SEMUA TAB KE GOOGLE SHEET TANPA DIRINGKAS
  * Mendukung Google Apps Script Web App (bebas kedaluwarsa 24/7) dan Google Sheets API v4
@@ -1259,6 +1388,7 @@ export const pushAllDataToGoogleSheet = async (data: {
   dailyArticList: DailyCheckArtic[];
   backlogs: BacklogItem[];
   activities: AddActivityItem[];
+  molList?: MOLRecord[];
 }): Promise<boolean> => {
   const config = getStoredSheetsConfig();
   if (!config?.spreadsheetId && !config?.webAppUrl) {
@@ -1272,6 +1402,7 @@ export const pushAllDataToGoogleSheet = async (data: {
   const articRows = data.dailyArticList.map(buildArticSheetRow);
   const backlogRows = data.backlogs.map(buildBacklogSheetRow);
   const activityRows = data.activities.map(buildActivitySheetRow);
+  const molRows = (data.molList || []).map(buildMolSheetRow);
 
   // A. Jika Web App URL tersedia: Kirim langsung via Apps Script (Selalu Aktif 24/7 tanpa kedaluwarsa token)
   if (config.webAppUrl) {
@@ -1288,6 +1419,7 @@ export const pushAllDataToGoogleSheet = async (data: {
             dailyArticList: articRows,
             backlogs: backlogRows,
             activities: activityRows,
+            molList: molRows,
           },
         }),
       });
@@ -1335,6 +1467,7 @@ export const pushAllDataToGoogleSheet = async (data: {
             'DAILY_CHECK_ARTIC!A2:BZ',
             'BACKLOG!A2:AZ',
             'ADD_ACTIVITIES!A2:Z',
+            'MOL!A2:Z',
           ],
         }),
       }
@@ -1351,6 +1484,7 @@ export const pushAllDataToGoogleSheet = async (data: {
     { range: 'DAILY_CHECK_ARTIC!A2', values: articRows },
     { range: 'BACKLOG!A2', values: backlogRows },
     { range: 'ADD_ACTIVITIES!A2', values: activityRows },
+    { range: 'MOL!A2', values: molRows },
   ].filter(item => item.values.length > 0);
 
   if (updateData.length > 0) {
@@ -1435,6 +1569,66 @@ const fetchSheetRows = async (spreadsheetId: string, sheetName: string, range: s
   return [];
 };
 
+const fetchOptionalMolRows = async (
+  spreadsheetId: string | undefined,
+  token: string | null
+): Promise<MOLRecord[] | undefined> => {
+  if (!spreadsheetId) return undefined;
+
+  if (token) {
+    try {
+      const rangeParam = encodeURIComponent('MOL!A2:M1000');
+      const res = await fetch(
+        `https://sheets.googleapis.com/v4/spreadsheets/${spreadsheetId}/values/${rangeParam}`,
+        {
+          headers: { Authorization: `Bearer ${token}` },
+        }
+      );
+      if (res.ok) {
+        const data = await res.json();
+        return parseMolRows(data.values || []);
+      }
+    } catch {
+      // ignore if tab doesn't exist yet
+    }
+  }
+
+  try {
+    const gvizUrl = `https://docs.google.com/spreadsheets/d/${spreadsheetId}/gviz/tq?tqx=out:json&sheet=MOL`;
+    const res = await fetch(gvizUrl);
+    if (res.ok) {
+      const text = await res.text();
+      const jsonStart = text.indexOf('{');
+      const jsonEnd = text.lastIndexOf('}');
+      if (jsonStart !== -1 && jsonEnd !== -1) {
+        const parsed = JSON.parse(text.substring(jsonStart, jsonEnd + 1));
+        if (parsed.status === 'ok' && parsed.table) {
+          const cols = (parsed.table.cols || []).map((c: any) => String(c?.label || '').trim().toUpperCase());
+          const rows = (parsed.table.rows || []).map((row: any) =>
+            (row.c || []).map((cell: any) => (cell && cell.v !== null && cell.v !== undefined ? cell.v : ''))
+          );
+          const hasMolCols = cols.includes('CN') && cols.includes('NOTIF/MO');
+          const firstRowIsMolHeader =
+            rows[0] &&
+            String(rows[0][1] || '').trim().toUpperCase() === 'CN' &&
+            String(rows[0][4] || '').trim().toUpperCase() === 'NOTIF/MO';
+
+          if (hasMolCols) {
+            return parseMolRows(firstRowIsMolHeader ? rows.slice(1) : rows);
+          }
+          if (firstRowIsMolHeader) {
+            return parseMolRows(rows.slice(1));
+          }
+        }
+      }
+    }
+  } catch {
+    // ignore GViz fallback failure
+  }
+
+  return undefined;
+};
+
 /**
  * TARIK DATA (PULL) DARI GOOGLE SPREADSHEET KE APLIKASI
  * Mendukung Web App URL (bebas token) dan Google Sheets API / GViz
@@ -1446,6 +1640,7 @@ export const pullAllDataFromGoogleSheet = async (): Promise<{
   dailyArticList: DailyCheckArtic[];
   backlogs: BacklogItem[];
   activities: AddActivityItem[];
+  molList?: MOLRecord[];
 }> => {
   const config = getStoredSheetsConfig();
   if (!config?.spreadsheetId && !config?.webAppUrl) {
@@ -1460,6 +1655,14 @@ export const pullAllDataFromGoogleSheet = async (): Promise<{
         const json = await res.json().catch(() => null);
         if (json?.status === 'success' && json.data) {
           const raw = json.data;
+          let molList: MOLRecord[] | undefined = undefined;
+          if (raw.MOL !== undefined) {
+            molList = parseMolRows(raw.MOL || []);
+          } else {
+            const tokenFallback = await getAccessToken().catch(() => null);
+            molList = await fetchOptionalMolRows(config.spreadsheetId, tokenFallback);
+          }
+
           const result = {
             codeUnits: parseCodeUnitRows(raw.CODE_UNIT || []),
             bapList: parseBapRows(raw.BAP || []),
@@ -1467,6 +1670,7 @@ export const pullAllDataFromGoogleSheet = async (): Promise<{
             dailyArticList: parseArticRows(raw.DAILY_CHECK_ARTIC || []),
             backlogs: parseBacklogRows(raw.BACKLOG || []),
             activities: parseActivityRows(raw.ADD_ACTIVITIES || []),
+            molList,
           };
           saveStoredSheetsConfig({ ...config, lastSyncedAt: new Date().toISOString() });
           return result;
@@ -1484,13 +1688,14 @@ export const pullAllDataFromGoogleSheet = async (): Promise<{
     throw new Error('ID Spreadsheet tidak ditemukan.');
   }
 
-  const [unitRows, bapRows, rigidRows, articRows, backlogRows, activityRows] = await Promise.all([
+  const [unitRows, bapRows, rigidRows, articRows, backlogRows, activityRows, molList] = await Promise.all([
     fetchSheetRows(spreadsheetId, 'CODE_UNIT', 'A2:I1000', token),
     fetchSheetRows(spreadsheetId, 'BAP', 'A2:N1000', token),
     fetchSheetRows(spreadsheetId, 'DAILY_CHECK_RIGID', 'A2:AJ1000', token),
     fetchSheetRows(spreadsheetId, 'DAILY_CHECK_ARTIC', 'A2:BA1000', token),
     fetchSheetRows(spreadsheetId, 'BACKLOG', 'A2:O1000', token),
     fetchSheetRows(spreadsheetId, 'ADD_ACTIVITIES', 'A2:I1000', token),
+    fetchOptionalMolRows(spreadsheetId, token),
   ]);
 
   const result = {
@@ -1500,6 +1705,7 @@ export const pullAllDataFromGoogleSheet = async (): Promise<{
     dailyArticList: parseArticRows(articRows),
     backlogs: parseBacklogRows(backlogRows),
     activities: parseActivityRows(activityRows),
+    molList,
   };
 
   saveStoredSheetsConfig({ ...config, lastSyncedAt: new Date().toISOString() });
@@ -1529,6 +1735,10 @@ export const syncBacklogToSheet = async (item: BacklogItem) => {
 
 export const syncActivityToSheet = async (item: AddActivityItem) => {
   return appendRowToSheet('ADD_ACTIVITIES', buildActivitySheetRow(item));
+};
+
+export const syncMolToSheet = async (item: MOLRecord) => {
+  return appendRowToSheet('MOL', buildMolSheetRow(item));
 };
 
 export const appendRowToSheet = async (sheetName: string, values: (string | number | boolean)[]) => {

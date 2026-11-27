@@ -14,6 +14,7 @@ import {
   User,
   LogOut,
   Sliders,
+  ClipboardList,
 } from 'lucide-react';
 import { ActiveTab } from './BottomNav';
 import { useTheme } from '../context/ThemeContext';
@@ -34,6 +35,7 @@ interface SidebarProps {
   activeBacklogCount: number;
   activitiesCount: number;
   openBapCount: number;
+  molCount: number;
   codeUnitsCount: number;
 }
 
@@ -49,6 +51,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   activeBacklogCount,
   activitiesCount,
   openBapCount,
+  molCount,
   codeUnitsCount,
 }) => {
   const { theme, setTheme } = useTheme();
@@ -128,6 +131,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
       icon: FileWarning,
       badge: openBapCount,
       isAccent: true,
+    },
+    {
+      id: 'mol',
+      label: settings.modules.mol?.label || 'MOL',
+      icon: ClipboardList,
+      badge: molCount,
     },
     {
       id: 'units',

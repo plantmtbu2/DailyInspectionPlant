@@ -5,6 +5,7 @@ import {
   BacklogItem,
   AddActivityItem,
   ChecklistItemStatus,
+  MOLRecord,
 } from '../types';
 import { RIGID_CHECKLIST_ITEMS, ARTIC_CHECKLIST_ITEMS } from '../constants/checklists';
 import { dataUrlToFile, downloadDataUrl } from './imageUtils';
@@ -409,7 +410,7 @@ export const shareToWhatsAppGroup = async (
  * Formats a pre-filled summary message addressed directly to a Group Leader / Pengawas or Group WhatsApp
  */
 export const formatGroupLeaderReportWhatsApp = (
-  type: 'BAP' | 'DAILY_RIGID' | 'DAILY_ARTIC' | 'BACKLOG' | 'ACTIVITY',
+  type: 'BAP' | 'DAILY_RIGID' | 'DAILY_ARTIC' | 'BACKLOG' | 'ACTIVITY' | 'MOL',
   data: any,
   GroupLeaderName = 'Bapak/Ibu GroupLeader',
   sheetUrl?: string,
@@ -422,6 +423,7 @@ export const formatGroupLeaderReportWhatsApp = (
   else if (type === 'DAILY_ARTIC') body = formatDailyArticWhatsApp(data, linkedBacklogs, linkedActivities);
   else if (type === 'BACKLOG') body = formatBacklogWhatsApp(data);
   else if (type === 'ACTIVITY') body = formatActivityWhatsApp(data);
+  else if (type === 'MOL') body = formatMolWhatsApp(data);
 
   const header = GroupLeaderName && GroupLeaderName.trim()
     ? `*Yth. ${GroupLeaderName.trim()}*\nMohon izin mengirimkan laporan inspeksi & perawatan unit alat berat:\n\n`
@@ -784,6 +786,82 @@ ${act.action}
 ${photoCount > 0 ? `\n📷 *DOKUMENTASI FOTO:* Terlampir ${photoCount} Foto Progres Pekerjaan` : ''}
 ---------------------------------------
 ${getWaBrandFooter(true)}`;
+};
+
+export const getMolPhotos = (mol?: Partial<MOLRecord> | null): string[] => {
+  if (!mol) return [];
+  const raw =
+    mol.photoUrls && mol.photoUrls.length > 0
+      ? mol.photoUrls
+      : mol.photoUrl
+      ? [mol.photoUrl]
+      : [];
+  const seen = new Set<string>();
+  const valid: string[] = [];
+  for (const u of raw) {
+    const clean = typeof u === 'string' ? u.trim() : '';
+    if (clean && !seen.has(clean)) {
+      seen.add(clean);
+      valid.push(clean);
+    }
+  }
+  return valid;
+};
+
+export const formatMolWhatsApp = (mol: MOLRecord): string => {
+  const originatorsList = (mol.originators || [])
+    .map(s => s.trim())
+    .filter(Boolean);
+  const mechanicsList = (mol.mechanics || [])
+    .map(s => s.trim())
+    .filter(Boolean);
+  const partsList = (mol.parts || []).filter(
+    p => (p.partName && p.partName.trim()) || (p.partNumber && p.partNumber.trim())
+  );
+
+  const originatorLines =
+    originatorsList.length > 0
+      ? originatorsList.map((name, idx) => `${idx + 1}. ${name}`).join('\n')
+      : '1. -';
+
+  const mechanicLines =
+    mechanicsList.length > 0
+      ? mechanicsList.map((name, idx) => `${idx + 1}. ${name}`).join('\n')
+      : '1. -';
+
+  const partLines =
+    partsList.length > 0
+      ? partsList
+          .map((p, idx) => {
+            const pName = (p.partName || '-').trim();
+            const pNum = (p.partNumber || '-').trim();
+            const qty = p.jumlah !== undefined && p.jumlah !== '' ? p.jumlah : 1;
+            return `${idx + 1}. ${pName} | PN: ${pNum} | Qty: ${qty}`;
+          })
+          .join('\n')
+      : '1. -';
+
+  const photos = getMolPhotos(mol);
+  const photoSection =
+    photos.length > 0 ? `\n\n📷 *FOTO / GAMBAR MOL:* Terlampir ${photos.length} Foto` : '';
+
+  return `MECHANIC ORDER LIST
+CN      : ${mol.cn || '-'}
+HM     : ${mol.hm ? mol.hm.toLocaleString() : '-'}
+DATE  : ${mol.date || '-'}
+NOTIF/MO : ${mol.notifMo || '-'}
+MO DESC   : ${mol.moDescription || '-'}
+
+ORIGINATOR
+${originatorLines}
+
+MECHANIC
+${mechanicLines}
+
+PART LIST
+${partLines}${photoSection}
+
+TERIMA KASIH`;
 };
 
 export interface ModuleAchievementWhatsAppStat {

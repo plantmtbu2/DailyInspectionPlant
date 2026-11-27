@@ -48,6 +48,7 @@ import {
   DailyCheckArtic,
   BacklogItem,
   AddActivityItem,
+  MOLRecord,
   GoogleSheetsConfig,
 } from '../types';
 import {
@@ -64,6 +65,7 @@ import {
   getDailyArticList,
   getBacklogs,
   getActivities,
+  getMolList,
 } from '../services/storageService';
 import { logCurrentUserActivity } from '../services/userActivityLogService';
 
@@ -76,6 +78,7 @@ interface SettingsViewProps {
   dailyArticList: DailyCheckArtic[];
   backlogs: BacklogItem[];
   activities: AddActivityItem[];
+  molList?: MOLRecord[];
   sheetsConfig: GoogleSheetsConfig | null;
   onOpenSheetsModal: () => void;
   onPullData: () => void;
@@ -93,6 +96,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   dailyArticList,
   backlogs,
   activities,
+  molList = [],
   sheetsConfig,
   onOpenSheetsModal,
   onPullData,
@@ -239,12 +243,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         description:
           preset === 'RESET'
             ? 'Reset hak akses modul ke standar default'
-            : 'Aktifkan penuh seluruh 11 modul aplikasi',
+            : `Aktifkan penuh seluruh ${APP_MODULE_ORDER.length} modul aplikasi`,
       });
       onShowToast(
         preset === 'RESET'
           ? 'Konfigurasi seluruh modul dikembalikan ke standar default.'
-          : 'Seluruh 11 modul aplikasi diaktifkan penuh.',
+          : `Seluruh ${APP_MODULE_ORDER.length} modul aplikasi diaktifkan penuh.`,
         'success'
       );
       return;
@@ -433,6 +437,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           dailyArticList: getDailyArticList(),
           backlogs: getBacklogs(),
           activities: getActivities(),
+          molList: getMolList(),
         },
       };
       const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
@@ -472,6 +477,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             dailyArticList: Array.isArray(parsed.data.dailyArticList) ? parsed.data.dailyArticList : undefined,
             backlogs: Array.isArray(parsed.data.backlogs) ? parsed.data.backlogs : undefined,
             activities: Array.isArray(parsed.data.activities) ? parsed.data.activities : undefined,
+            molList: Array.isArray(parsed.data.molList) ? parsed.data.molList : undefined,
           });
           onDatasetReloaded();
         }
@@ -492,7 +498,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     dailyArticList.length +
     backlogs.length +
     activities.length +
-    bapList.length;
+    bapList.length +
+    molList.length;
 
   const sectionTabs: Array<{ id: SettingsSectionTab; label: string; icon: React.ElementType }> = [
     { id: 'modules', label: 'Kontrol Semua Modul', icon: Layers },
@@ -679,7 +686,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             <div className="px-4 py-3 border-b border-[rgba(242,239,235,0.1)] bg-[#111113] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div>
                 <h2 className="font-syne font-bold text-sm uppercase text-[#f2efeb]">
-                  Matriks Kendali 11 Modul Aplikasi
+                  Matriks Kendali {APP_MODULE_ORDER.length} Modul Aplikasi
                 </h2>
                 <p className="text-[11px] font-mono text-[rgba(242,239,235,0.5)]">
                   Atur status aktif, nama label menu, dan hak akses Tambah / Edit / Hapus / Share untuk User Operasional pada setiap modul.
@@ -1853,6 +1860,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               <div className="p-2 rounded bg-[#111113] border border-[rgba(242,239,235,0.08)]">
                 <span className="text-[rgba(242,239,235,0.45)] block text-[9px]">BAP</span>
                 <span className="font-bold text-[#fb7185] text-sm">{bapList.length}</span>
+              </div>
+              <div className="p-2 rounded bg-[#111113] border border-[rgba(242,239,235,0.08)] col-span-3 sm:col-span-1">
+                <span className="text-[rgba(242,239,235,0.45)] block text-[9px]">MOL</span>
+                <span className="font-bold text-[#facc15] text-sm">{molList.length}</span>
               </div>
             </div>
 

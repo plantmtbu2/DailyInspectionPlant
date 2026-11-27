@@ -16,6 +16,7 @@ export type AppModuleId =
   | 'backlog'
   | 'activities'
   | 'bap'
+  | 'mol'
   | 'units';
 
 export interface ModuleControlConfig {
@@ -181,6 +182,7 @@ export const APP_MODULE_ORDER: AppModuleId[] = [
   'backlog',
   'activities',
   'bap',
+  'mol',
   'units',
 ];
 
@@ -279,6 +281,16 @@ export const buildDefaultModulesConfig = (): Record<AppModuleId, ModuleControlCo
     id: 'bap',
     label: 'BAP',
     description: 'Berita Acara Pemeriksaan / Kerusakan alat berat & MO pekerjaan',
+    enabled: true,
+    userCanCreate: true,
+    userCanEdit: true,
+    userCanDelete: true,
+    userCanExport: true,
+  },
+  mol: {
+    id: 'mol',
+    label: 'MOL',
+    description: 'Mechanic Order List (CN, HM, Notif/MO, Originator, Mechanic & Part List)',
     enabled: true,
     userCanCreate: true,
     userCanEdit: true,

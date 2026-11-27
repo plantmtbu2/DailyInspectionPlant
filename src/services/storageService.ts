@@ -5,6 +5,7 @@ import {
   DailyCheckArtic,
   BacklogItem,
   AddActivityItem,
+  MOLRecord,
 } from '../types';
 import {
   syncBapToSheet,
@@ -31,6 +32,7 @@ const STORAGE_KEYS = {
   DAILY_ARTIC: 'fleetcheck_daily_artic_v1',
   BACKLOG: 'fleetcheck_backlog_v1',
   ACTIVITIES: 'fleetcheck_activities_v1',
+  MOL: 'fleetcheck_mol_v1',
   INITIALIZED: 'fleetcheck_initialized_clean_v4',
   SAMPLE_PURGED: 'fleetcheck_sample_purged_v4',
 };
@@ -95,6 +97,9 @@ const ensureStorageInitialized = () => {
   if (localStorage.getItem(STORAGE_KEYS.ACTIVITIES) === null) {
     localStorage.setItem(STORAGE_KEYS.ACTIVITIES, JSON.stringify([]));
   }
+  if (localStorage.getItem(STORAGE_KEYS.MOL) === null) {
+    localStorage.setItem(STORAGE_KEYS.MOL, JSON.stringify([]));
+  }
   localStorage.setItem(STORAGE_KEYS.INITIALIZED, 'true');
 };
 
@@ -133,6 +138,7 @@ export const autoSyncToGoogleSheetIfConnected = async () => {
         dailyArticList: getDailyArticList(),
         backlogs: getBacklogs(),
         activities: getActivities(),
+        molList: getMolList(),
       });
     } catch (err) {
       console.warn('Background auto-sync notification:', err);
@@ -172,6 +178,7 @@ export const replaceEntireDataset = (data: {
   dailyArticList?: DailyCheckArtic[];
   backlogs?: BacklogItem[];
   activities?: AddActivityItem[];
+  molList?: MOLRecord[];
 }) => {
   if (data.codeUnits !== undefined) {
     safeSetCollection(STORAGE_KEYS.CODE_UNITS, deduplicateById(data.codeUnits));
@@ -230,6 +237,21 @@ export const replaceEntireDataset = (data: {
       { preserveCleared: true }
     );
     safeSetCollection(STORAGE_KEYS.ACTIVITIES, hydratedActivities);
+  }
+  if (data.molList !== undefined) {
+    const existingLocalMols = getMolList();
+    for (const prev of existingLocalMols) {
+      const prevPhotos = prev.photoUrls && prev.photoUrls.length > 0 ? prev.photoUrls : prev.photoUrl ? [prev.photoUrl] : [];
+      if (prevPhotos.length > 0 && !getVaultPhotos('MOL', prev.id)) {
+        void saveVaultPhotos('MOL', prev.id, prevPhotos);
+      }
+    }
+    const hydratedMols = hydrateItemsWithVaultPhotos(
+      'MOL',
+      deduplicateById(data.molList),
+      { preserveCleared: true }
+    );
+    safeSetCollection(STORAGE_KEYS.MOL, hydratedMols);
   }
 };
 
@@ -723,6 +745,88 @@ export const deleteActivity = async (id: string): Promise<AddActivityItem[]> => 
   return updated;
 };
 
+// -------------------------------------------------------------
+// MOL (MECHANIC ORDER LIST)
+// -------------------------------------------------------------
+export const getMolList = (): MOLRecord[] => {
+  ensureStorageInitialized();
+  try {
+    const raw = localStorage.getItem(STORAGE_KEYS.MOL);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return hydrateItemsWithVaultPhotos('MOL', deduplicateById(parsed), { preserveCleared: true });
+  } catch {
+    return [];
+  }
+};
+
+export const addMolRecord = async (item: MOLRecord): Promise<MOLRecord[]> => {
+  markLocalMutation();
+  const normalizedPhotos = (
+    item.photoUrls && item.photoUrls.length > 0
+      ? item.photoUrls
+      : item.photoUrl
+      ? [item.photoUrl]
+      : []
+  ).filter(Boolean);
+
+  await saveVaultPhotos('MOL', item.id, normalizedPhotos);
+
+  const normalizedItem: MOLRecord = {
+    ...item,
+    photoUrls: normalizedPhotos,
+    photoUrl: normalizedPhotos.length > 0 ? normalizedPhotos[0] : undefined,
+  };
+
+  const list = getMolList();
+  const exists = list.some(m => m.id === normalizedItem.id);
+  const updated = deduplicateById(
+    exists ? list.map(m => (m.id === normalizedItem.id ? normalizedItem : m)) : [normalizedItem, ...list]
+  );
+  safeSetCollection(STORAGE_KEYS.MOL, updated);
+  autoSyncToGoogleSheetIfConnected();
+  return updated;
+};
+
+export const updateMolRecord = async (item: MOLRecord): Promise<MOLRecord[]> => {
+  markLocalMutation();
+  const normalizedPhotos = (
+    item.photoUrls && item.photoUrls.length > 0
+      ? item.photoUrls
+      : item.photoUrl
+      ? [item.photoUrl]
+      : []
+  ).filter(Boolean);
+
+  await saveVaultPhotos('MOL', item.id, normalizedPhotos);
+
+  const normalizedItem: MOLRecord = {
+    ...item,
+    photoUrls: normalizedPhotos,
+    photoUrl: normalizedPhotos.length > 0 ? normalizedPhotos[0] : undefined,
+  };
+
+  const list = getMolList();
+  const exists = list.some(m => m.id === normalizedItem.id);
+  const updated = deduplicateById(
+    exists ? list.map(m => (m.id === normalizedItem.id ? normalizedItem : m)) : [normalizedItem, ...list]
+  );
+  safeSetCollection(STORAGE_KEYS.MOL, updated);
+  autoSyncToGoogleSheetIfConnected();
+  return updated;
+};
+
+export const deleteMolRecord = async (id: string): Promise<MOLRecord[]> => {
+  markLocalMutation();
+  await deleteVaultPhotos('MOL', id);
+  const list = getMolList();
+  const updated = list.filter(m => m.id !== id);
+  safeSetCollection(STORAGE_KEYS.MOL, updated);
+  autoSyncToGoogleSheetIfConnected();
+  return updated;
+};
+
 /**
  * Get connected stats for a specific unit
  */
@@ -733,11 +837,13 @@ export const getUnitStats = (codeUnit: string) => {
   const baps = getBAPList().filter(b => b.codeUnit === codeUnit);
   const rigidInspections = getDailyRigidList().filter(r => r.codeUnit === codeUnit);
   const articInspections = getDailyArticList().filter(a => a.codeUnit === codeUnit);
+  const mols = getMolList().filter(m => m.cn === codeUnit);
 
   return {
     backlogCount: activeBacklogs.length,
     activityCount: activities.length,
     bapCount: baps.length,
+    molCount: mols.length,
     inspectionCount: rigidInspections.length + articInspections.length,
     recentBacklogs: activeBacklogs.slice(0, 5),
     recentActivities: activities.slice(0, 5),

@@ -5,6 +5,7 @@ import {
   DailyCheckArtic,
   BacklogItem,
   AddActivityItem,
+  MOLRecord,
 } from '../types';
 import {
   X,
@@ -26,7 +27,9 @@ import {
   constructWhatsAppDeepLink,
   formatGroupLeaderReportWhatsApp,
   getUnitBacklogAndActivityPhotos,
+  getMolPhotos,
 } from '../utils/whatsappFormatter';
+import { dataUrlToFile, downloadDataUrl } from '../utils/imageUtils';
 import { getStoredSheetsConfig } from '../services/googleSheetsService';
 import { getBacklogs, getActivities } from '../services/storageService';
 import { WhatsAppGroupShareModal } from './WhatsAppGroupShareModal';
@@ -37,7 +40,8 @@ type PrintableData =
   | { type: 'DAILY_RIGID'; data: DailyCheckRigid }
   | { type: 'DAILY_ARTIC'; data: DailyCheckArtic }
   | { type: 'BACKLOG'; data: BacklogItem }
-  | { type: 'ACTIVITY'; data: AddActivityItem };
+  | { type: 'ACTIVITY'; data: AddActivityItem }
+  | { type: 'MOL'; data: MOLRecord };
 
 interface PrintReportModalProps {
   isOpen: boolean;
@@ -94,11 +98,11 @@ export const PrintReportModal: React.FC<PrintReportModalProps> = ({
 
   if (!isOpen || !report) return null;
 
-  const getReportCodeUnit = () => report.data.codeUnit || 'UNIT';
+  const getReportCodeUnit = () => (report.type === 'MOL' ? report.data.cn : report.data.codeUnit) || 'UNIT';
 
   const sourceBacklogs = allBacklogs ?? getBacklogs();
   const sourceActivities = allActivities ?? getActivities();
-  const targetUnitUpper = (report.data.codeUnit || '').trim().toUpperCase();
+  const targetUnitUpper = ((report.type === 'MOL' ? report.data.cn : report.data.codeUnit) || '').trim().toUpperCase();
   const unitBacklogs = targetUnitUpper
     ? sourceBacklogs.filter(b => b.codeUnit && b.codeUnit.trim().toUpperCase() === targetUnitUpper)
     : [];
@@ -143,6 +147,9 @@ export const PrintReportModal: React.FC<PrintReportModalProps> = ({
   })();
 
   const getReportPhotoUrls = (): string[] => {
+    if (report.type === 'MOL') {
+      return getMolPhotos(report.data);
+    }
     if (report.type === 'DAILY_RIGID' || report.type === 'DAILY_ARTIC') {
       return getUnitBacklogAndActivityPhotos(report.data.codeUnit, unitBacklogs, unitActivities);
     }
@@ -160,6 +167,7 @@ export const PrintReportModal: React.FC<PrintReportModalProps> = ({
   };
 
   const getReportDate = () => {
+    if ('date' in report.data) return report.data.date;
     if ('tanggal' in report.data) return report.data.tanggal;
     if ('tanggalTemuan' in report.data) return report.data.tanggalTemuan;
     return new Date().toISOString().slice(0, 10);
@@ -343,19 +351,36 @@ export const PrintReportModal: React.FC<PrintReportModalProps> = ({
       const deepLink = constructWhatsAppDeepLink(waText, phoneToSend);
 
       const result = await createPDFInstance();
+      const molPhotos = report.type === 'MOL' ? getMolPhotos(report.data) : [];
 
-      // Jika Web Share API dengan File PDF didukung (Android Chrome, iOS Safari)
+      // Jika Web Share API dengan File PDF (dan foto MOL bila ada) didukung (Android Chrome, iOS Safari)
       if (result && typeof navigator !== 'undefined' && navigator.share) {
         try {
           const blob = result.pdf.output('blob');
-          const file = new File([blob], result.fileName, { type: 'application/pdf' });
-          if (navigator.canShare && navigator.canShare({ files: [file] })) {
+          const pdfFile = new File([blob], result.fileName, { type: 'application/pdf' });
+          const photoFiles = molPhotos
+            .filter(u => u.startsWith('data:image'))
+            .map((u, idx) => dataUrlToFile(u, `foto_mol_${idx + 1}.jpg`));
+
+          const combinedFiles = photoFiles.length > 0 ? [...photoFiles, pdfFile] : [pdfFile];
+          const filesToShare =
+            navigator.canShare && navigator.canShare({ files: combinedFiles })
+              ? combinedFiles
+              : navigator.canShare && navigator.canShare({ files: [pdfFile] })
+              ? [pdfFile]
+              : null;
+
+          if (filesToShare) {
             await navigator.share({
               title: `Laporan ${report.type} - ${getReportCodeUnit()}`,
               text: waText,
-              files: [file],
+              files: filesToShare,
             });
-            setToastMessage('Menu WhatsApp dibuka dengan file PDF terlampir!');
+            setToastMessage(
+              photoFiles.length > 0 && filesToShare.length > 1
+                ? 'Menu WhatsApp dibuka dengan PDF & foto MOL terlampir!'
+                : 'Menu WhatsApp dibuka dengan file PDF terlampir!'
+            );
             setTimeout(() => setToastMessage(null), 4000);
             return;
           }
@@ -364,7 +389,7 @@ export const PrintReportModal: React.FC<PrintReportModalProps> = ({
         }
       }
 
-      // Universal Fallback: Download file PDF ke perangkat dan buka WhatsApp Deep Link dengan teks memo lengkap
+      // Universal Fallback: Download file PDF (serta foto MOL bila ada) ke perangkat dan buka WhatsApp Deep Link
       if (result) {
         try {
           const blob = result.pdf.output('blob');
@@ -381,6 +406,12 @@ export const PrintReportModal: React.FC<PrintReportModalProps> = ({
         }
       }
 
+      if (molPhotos.length > 0) {
+        molPhotos.forEach((photo, idx) => {
+          downloadDataUrl(photo, `foto_mol_${idx + 1}.jpg`);
+        });
+      }
+
       // Buka deep link WhatsApp API
       const link = document.createElement('a');
       link.href = deepLink;
@@ -390,7 +421,11 @@ export const PrintReportModal: React.FC<PrintReportModalProps> = ({
       link.click();
       document.body.removeChild(link);
 
-      setToastMessage('PDF tersimpan & WhatsApp API dibuka dengan laporan GroupLeader!');
+      setToastMessage(
+        molPhotos.length > 0
+          ? 'PDF & foto MOL tersimpan, WhatsApp dibuka!'
+          : 'PDF tersimpan & WhatsApp API dibuka dengan laporan GroupLeader!'
+      );
       setTimeout(() => setToastMessage(null), 4500);
     } catch (err: any) {
       console.error('Share WhatsApp error:', err);
@@ -644,6 +679,10 @@ export const PrintReportModal: React.FC<PrintReportModalProps> = ({
                       : report.data.qaType === 'QA7_FINAL'
                       ? 'FORM-QA7-ARTIC-04'
                       : 'FORM-QA1-ARTIC-03'
+                    : report.type === 'MOL'
+                    ? showCompanyBrand
+                      ? 'FORM-MOL-PAMA-06'
+                      : 'FORM-MOL-06'
                     : showCompanyBrand
                     ? 'FORM-LOG-PAMA-05'
                     : 'FORM-LOG-05'}
@@ -670,6 +709,7 @@ export const PrintReportModal: React.FC<PrintReportModalProps> = ({
                     : '3. QA 1 PRE INSPECTION ARTICULATED / GRADER')}
                 {report.type === 'BACKLOG' && 'FORMULIR RESERVASI BACKLOG SPAREPART'}
                 {report.type === 'ACTIVITY' && 'CATATAN AKTIVITAS HARIAN MEKANIK'}
+                {report.type === 'MOL' && 'MECHANIC ORDER LIST'}
               </h2>
             </div>
 
@@ -1229,40 +1269,199 @@ export const PrintReportModal: React.FC<PrintReportModalProps> = ({
               </div>
             )}
 
-            {/* Official Signatures Block */}
-            <div className="mt-8 pt-4 border-t-2 border-slate-300 grid grid-cols-3 gap-4 text-center text-xs">
-              <div>
-                <p className="text-[10px] text-slate-500 uppercase font-semibold">Dibuat Oleh:</p>
-                <div className="h-16 flex items-end justify-center">
-                  <span className="font-bold underline text-slate-900">
-                    {'picMekanik' in report.data
-                      ? report.data.picMekanik
-                      : 'pic' in report.data
-                      ? report.data.pic
-                      : 'Mekanik Plant'}
-                  </span>
+            {/* MOL Content (Exact MECHANIC ORDER LIST layout) */}
+            {report.type === 'MOL' && (
+              <div className="space-y-4 text-xs font-mono text-slate-900">
+                <div className="border border-slate-300 rounded p-3.5 bg-slate-50 space-y-1.5">
+                  <div className="font-black text-sm tracking-wide text-slate-900 border-b border-slate-300 pb-1.5 mb-2">
+                    MECHANIC ORDER LIST
+                  </div>
+                  <table className="w-full text-xs border-collapse">
+                    <tbody>
+                      <tr>
+                        <td className="py-0.5 w-28 font-bold text-slate-700">CN</td>
+                        <td className="py-0.5 w-4 font-bold">:</td>
+                        <td className="py-0.5 font-black text-slate-900">{report.data.cn || '-'}</td>
+                      </tr>
+                      <tr>
+                        <td className="py-0.5 font-bold text-slate-700">HM</td>
+                        <td className="py-0.5 font-bold">:</td>
+                        <td className="py-0.5 font-semibold text-slate-900">
+                          {report.data.hm ? report.data.hm.toLocaleString() : '-'}
+                        </td>
+                      </tr>
+                      <tr>
+                        <td className="py-0.5 font-bold text-slate-700">DATE</td>
+                        <td className="py-0.5 font-bold">:</td>
+                        <td className="py-0.5 text-slate-900">{report.data.date || '-'}</td>
+                      </tr>
+                      <tr>
+                        <td className="py-0.5 font-bold text-slate-700">NOTIF/MO</td>
+                        <td className="py-0.5 font-bold">:</td>
+                        <td className="py-0.5 font-bold text-amber-800">{report.data.notifMo || '-'}</td>
+                      </tr>
+                      <tr>
+                        <td className="py-0.5 font-bold text-slate-700 align-top">MO DESC</td>
+                        <td className="py-0.5 font-bold align-top">:</td>
+                        <td className="py-0.5 text-slate-900 whitespace-pre-line">{report.data.moDescription || '-'}</td>
+                      </tr>
+                    </tbody>
+                  </table>
                 </div>
-                <p className="text-[10px] text-slate-500">Mekanik</p>
-              </div>
 
-              <div>
-                <p className="text-[10px] text-slate-500 uppercase font-semibold">Diperiksa / Divalidasi:</p>
-                <div className="h-16 flex items-end justify-center">
-                  <span className="font-bold underline text-slate-900">
-                    {'divalidasiOleh' in report.data ? report.data.divalidasiOleh : 'Group Leader'}
-                  </span>
-                </div>
-                <p className="text-[10px] text-slate-500">Group Leader</p>
-              </div>
+                {/* ORIGINATOR & MECHANIC */}
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="border border-slate-300 rounded p-3 bg-white">
+                    <div className="font-bold text-slate-900 uppercase border-b border-slate-200 pb-1 mb-2">
+                      ORIGINATOR
+                    </div>
+                    <div className="space-y-1">
+                      {(report.data.originators && report.data.originators.length > 0
+                        ? report.data.originators
+                        : ['-']
+                      ).map((orig, idx) => (
+                        <div key={idx} className="text-slate-800">
+                          {idx + 1}. {orig}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
 
-              <div>
-                <p className="text-[10px] text-slate-500 uppercase font-semibold">Diketahui Oleh:</p>
-                <div className="h-16 flex items-end justify-center">
-                  <span className="font-bold underline text-slate-900">David/Erik/Daniel/Rismanto/Anggun</span>
+                  <div className="border border-slate-300 rounded p-3 bg-white">
+                    <div className="font-bold text-slate-900 uppercase border-b border-slate-200 pb-1 mb-2">
+                      MECHANIC
+                    </div>
+                    <div className="space-y-1">
+                      {(report.data.mechanics && report.data.mechanics.length > 0
+                        ? report.data.mechanics
+                        : ['-']
+                      ).map((mech, idx) => (
+                        <div key={idx} className="text-slate-800">
+                          {idx + 1}. {mech}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
                 </div>
-                <p className="text-[10px] text-slate-500">LCE</p>
+
+                {/* PART LIST */}
+                <div className="space-y-1.5">
+                  <div className="font-bold text-slate-900 uppercase">PART LIST</div>
+                  <table className="w-full border-collapse border border-slate-300 text-[11px]">
+                    <thead>
+                      <tr className="bg-slate-100 text-slate-800 font-bold">
+                        <th className="border border-slate-300 p-2 text-center w-10">No</th>
+                        <th className="border border-slate-300 p-2 text-left">Part Name</th>
+                        <th className="border border-slate-300 p-2 text-left w-44">Part Number</th>
+                        <th className="border border-slate-300 p-2 text-center w-24">Jumlah</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {(report.data.parts && report.data.parts.length > 0
+                        ? report.data.parts
+                        : [{ id: '1', partName: '-', partNumber: '-', jumlah: '-' }]
+                      ).map((p, idx) => (
+                        <tr key={p.id || idx} className={idx % 2 === 1 ? 'bg-slate-50' : ''}>
+                          <td className="border border-slate-300 p-1.5 text-center font-bold text-slate-700">
+                            {idx + 1}.
+                          </td>
+                          <td className="border border-slate-300 p-1.5 font-semibold text-slate-900">
+                            {p.partName || '-'}
+                          </td>
+                          <td className="border border-slate-300 p-1.5 font-bold text-slate-800">
+                            {p.partNumber || '-'}
+                          </td>
+                          <td className="border border-slate-300 p-1.5 text-center font-bold text-amber-800">
+                            {p.jumlah}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+
+                {/* LAMPIRAN FOTO / GAMBAR MOL */}
+                {(() => {
+                  const photos = getMolPhotos(report.data);
+                  if (photos.length === 0) return null;
+
+                  return (
+                    <div className="border border-slate-300 rounded p-3 bg-slate-50">
+                      <span className="font-bold block text-slate-800 mb-2 uppercase text-[11px]">
+                        Lampiran Foto / Gambar MOL ({photos.length} Foto):
+                      </span>
+                      <div
+                        className={`grid gap-2.5 ${
+                          photos.length === 1
+                            ? 'grid-cols-1 place-items-center'
+                            : photos.length === 2
+                            ? 'grid-cols-2'
+                            : 'grid-cols-3'
+                        }`}
+                      >
+                        {photos.map((p, idx) => (
+                          <div key={idx} className="flex flex-col items-center">
+                            <img
+                              src={p}
+                              alt={`Foto MOL ${idx + 1}`}
+                              crossOrigin={p.startsWith('data:') ? undefined : 'anonymous'}
+                              className="max-h-52 max-w-full rounded border border-slate-300 object-contain shadow-sm"
+                            />
+                            {photos.length > 1 && (
+                              <span className="text-[10px] text-slate-600 mt-1 font-semibold font-mono">
+                                Foto #{idx + 1}
+                              </span>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })()}
+
+                {/* TERIMA KASIH */}
+                <div className="border border-slate-300 rounded p-3 bg-slate-50">
+                  <div className="font-bold text-slate-900">TERIMA KASIH</div>
+                </div>
               </div>
-            </div>
+            )}
+
+            {/* Official Signatures Block (Omitted for MOL which uses TERIMA KASIH footer) */}
+            {report.type !== 'MOL' && (
+              <div className="mt-8 pt-4 border-t-2 border-slate-300 grid grid-cols-3 gap-4 text-center text-xs">
+                <div>
+                  <p className="text-[10px] text-slate-500 uppercase font-semibold">Dibuat Oleh:</p>
+                  <div className="h-16 flex items-end justify-center">
+                    <span className="font-bold underline text-slate-900">
+                      {'picMekanik' in report.data
+                        ? report.data.picMekanik
+                        : 'pic' in report.data
+                        ? report.data.pic
+                        : 'Mekanik Plant'}
+                    </span>
+                  </div>
+                  <p className="text-[10px] text-slate-500">Mekanik</p>
+                </div>
+
+                <div>
+                  <p className="text-[10px] text-slate-500 uppercase font-semibold">Diperiksa / Divalidasi:</p>
+                  <div className="h-16 flex items-end justify-center">
+                    <span className="font-bold underline text-slate-900">
+                      {'divalidasiOleh' in report.data ? report.data.divalidasiOleh : 'Group Leader'}
+                    </span>
+                  </div>
+                  <p className="text-[10px] text-slate-500">Group Leader</p>
+                </div>
+
+                <div>
+                  <p className="text-[10px] text-slate-500 uppercase font-semibold">Diketahui Oleh:</p>
+                  <div className="h-16 flex items-end justify-center">
+                    <span className="font-bold underline text-slate-900">David/Erik/Daniel/Rismanto/Anggun</span>
+                  </div>
+                  <p className="text-[10px] text-slate-500">LCE</p>
+                </div>
+              </div>
+            )}
           </div>
         </div>
       </div>

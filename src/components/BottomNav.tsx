@@ -10,6 +10,7 @@ import {
   ShieldCheck,
   BarChart3,
   Sliders,
+  ClipboardList,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useSettings } from '../context/SettingsContext';
@@ -27,6 +28,7 @@ export type ActiveTab =
   | 'backlog'
   | 'activities'
   | 'bap'
+  | 'mol'
   | 'units'
   | 'settings';
 
@@ -41,6 +43,7 @@ interface BottomNavProps {
   qa7RigidCount?: number;
   qa1ArticCount?: number;
   qa7ArticCount?: number;
+  molCount?: number;
 }
 
 export const BottomNav: React.FC<BottomNavProps> = ({
@@ -50,6 +53,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({
   activeBacklogCount,
   dailyRigidCount,
   dailyArticCount,
+  molCount,
 }) => {
   const { isAdmin } = useAuth();
   const { settings, canAccessModule } = useSettings();
@@ -160,6 +164,15 @@ export const BottomNav: React.FC<BottomNavProps> = ({
       badgeColor: 'bg-rose-500',
       highlightColor: 'text-rose-400',
       activeIndicator: 'bg-rose-400',
+    },
+    {
+      id: 'mol' as ActiveTab,
+      label: 'MOL',
+      shortLabel: settings.modules.mol?.label || 'MOL',
+      icon: ClipboardList,
+      badge: molCount && molCount > 0 ? molCount : null,
+      highlightColor: 'text-amber-400',
+      activeIndicator: 'bg-amber-400',
     },
     {
       id: 'units' as ActiveTab,

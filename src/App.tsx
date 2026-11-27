@@ -6,6 +6,7 @@ import {
   DailyCheckArtic,
   BacklogItem,
   AddActivityItem,
+  MOLRecord,
   GoogleSheetsConfig,
   QAType,
 } from './types';
@@ -35,6 +36,10 @@ import {
   updateActivity,
   updateActivityStatus,
   deleteActivity,
+  getMolList,
+  addMolRecord,
+  updateMolRecord,
+  deleteMolRecord,
   replaceEntireDataset,
   getUnitStats,
   autoSyncToGoogleSheetIfConnected,
@@ -63,6 +68,7 @@ import { DailyRigidModal } from './components/DailyRigidModal';
 import { DailyArticModal } from './components/DailyArticModal';
 import { BacklogModal } from './components/BacklogModal';
 import { ActivityModal } from './components/ActivityModal';
+import { MolModal } from './components/MolModal';
 import { PrintReportModal } from './components/PrintReportModal';
 import { ConfirmDeleteModal } from './components/ConfirmDeleteModal';
 import { DetailViewModal } from './components/DetailViewModal';
@@ -78,11 +84,12 @@ import { DailyRigidView } from './views/DailyRigidView';
 import { DailyArticView } from './views/DailyArticView';
 import { BacklogView } from './views/BacklogView';
 import { ActivitiesView } from './views/ActivitiesView';
+import { MolView } from './views/MolView';
 import { UnitsView } from './views/UnitsView';
 import { SettingsView } from './views/SettingsView';
 
 // Icons for Quick Top Nav Bar
-import { Zap, ShieldCheck, Tractor, AlertOctagon, Wrench, FileWarning, Layers, Truck, BarChart3, Sliders } from 'lucide-react';
+import { Zap, ShieldCheck, Tractor, AlertOctagon, Wrench, FileWarning, Layers, Truck, BarChart3, Sliders, ClipboardList } from 'lucide-react';
 
 export default function App() {
   const { isAdmin, isAuthenticated } = useAuth();
@@ -99,6 +106,7 @@ export default function App() {
   const [dailyArticList, setDailyArticList] = useState<DailyCheckArtic[]>(() => getDailyArticList());
   const [backlogs, setBacklogs] = useState<BacklogItem[]>(() => getBacklogs());
   const [activities, setActivities] = useState<AddActivityItem[]>(() => getActivities());
+  const [molList, setMolList] = useState<MOLRecord[]>(() => getMolList());
 
   // Google Sheets Config & 2-Way Syncing
   const [sheetsConfig, setSheetsConfig] = useState<GoogleSheetsConfig | null>(() => getStoredSheetsConfig());
@@ -135,6 +143,11 @@ export default function App() {
   const [selectedUnitForActivity, setSelectedUnitForActivity] = useState<string>('');
   const [editingActivityItem, setEditingActivityItem] = useState<AddActivityItem | null>(null);
 
+  // 5b. MOL (Mechanic Order List)
+  const [isMolModalOpen, setIsMolModalOpen] = useState(false);
+  const [selectedUnitForMol, setSelectedUnitForMol] = useState<string>('');
+  const [editingMolItem, setEditingMolItem] = useState<MOLRecord | null>(null);
+
   // 6. Units
   const [isUnitsManagerModalOpen, setIsUnitsManagerModalOpen] = useState(false);
 
@@ -159,7 +172,7 @@ export default function App() {
   // Detail View Modal State
   const [detailViewItem, setDetailViewItem] = useState<{
     isOpen: boolean;
-    type: 'RIGID' | 'ARTIC' | 'BAP' | 'BACKLOG' | 'ACTIVITY' | 'UNIT';
+    type: 'RIGID' | 'ARTIC' | 'BAP' | 'BACKLOG' | 'ACTIVITY' | 'MOL' | 'UNIT';
     title: string;
     subtitle?: string;
     data: any;
@@ -188,6 +201,7 @@ export default function App() {
     setDailyArticList(getDailyArticList());
     setBacklogs(getBacklogs());
     setActivities(getActivities());
+    setMolList(getMolList());
     setSheetsConfig(getStoredSheetsConfig());
   }, []);
 
@@ -198,6 +212,7 @@ export default function App() {
     isArticModalOpen ||
     isBacklogModalOpen ||
     isActivityModalOpen ||
+    isMolModalOpen ||
     isUnitsManagerModalOpen ||
     isSheetsModalOpen;
   const isAnyModalOpenRef = useRef(isAnyModalOpen);
@@ -242,7 +257,8 @@ export default function App() {
           pulled.dailyRigidList.length > 0 ||
           pulled.dailyArticList.length > 0 ||
           pulled.backlogs.length > 0 ||
-          pulled.activities.length > 0
+          pulled.activities.length > 0 ||
+          (pulled.molList?.length ?? 0) > 0
         );
 
         if (hasRemoteData) {
@@ -302,10 +318,10 @@ export default function App() {
       logCurrentUserActivity({
         actionType: 'SYNC_PULL',
         module: 'Google Sheet',
-        description: `Tarik data dari Google Sheet (${pulled.codeUnits.length} Unit, ${pulled.bapList.length} BAP, ${pulled.dailyRigidList.length} Rigid, ${pulled.dailyArticList.length} Artic, ${pulled.backlogs.length} Backlog, ${pulled.activities.length} Activity)`,
+        description: `Tarik data dari Google Sheet (${pulled.codeUnits.length} Unit, ${pulled.bapList.length} BAP, ${pulled.dailyRigidList.length} Rigid, ${pulled.dailyArticList.length} Artic, ${pulled.backlogs.length} Backlog, ${pulled.activities.length} Activity, ${pulled.molList?.length ?? 0} MOL)`,
       });
       showToast(
-        `Berhasil menarik data dari Google Sheet: ${pulled.codeUnits.length} Unit, ${pulled.bapList.length} BAP, ${pulled.dailyRigidList.length} Rigid, ${pulled.dailyArticList.length} Artic, ${pulled.backlogs.length} Backlog`,
+        `Berhasil menarik data dari Google Sheet: ${pulled.codeUnits.length} Unit, ${pulled.bapList.length} BAP, ${pulled.dailyRigidList.length} Rigid, ${pulled.dailyArticList.length} Artic, ${pulled.backlogs.length} Backlog, ${pulled.molList?.length ?? 0} MOL`,
         'success'
       );
     } catch (err: any) {
@@ -335,13 +351,14 @@ export default function App() {
         dailyArticList: getDailyArticList(),
         backlogs: getBacklogs(),
         activities: getActivities(),
+        molList: getMolList(),
       };
       await pushAllDataToGoogleSheet(snapshot);
       reloadLocalState();
       logCurrentUserActivity({
         actionType: 'SYNC_PUSH',
         module: 'Google Sheet',
-        description: `Kirim semua data lokal ke Google Sheet (${snapshot.codeUnits.length} Unit, ${snapshot.dailyRigidList.length} Rigid, ${snapshot.dailyArticList.length} Artic, ${snapshot.backlogs.length} Backlog)`,
+        description: `Kirim semua data lokal ke Google Sheet (${snapshot.codeUnits.length} Unit, ${snapshot.dailyRigidList.length} Rigid, ${snapshot.dailyArticList.length} Artic, ${snapshot.backlogs.length} Backlog, ${snapshot.molList.length} MOL)`,
       });
       showToast('Semua data lokal berhasil dikirim & tersimpan di Google Sheet!', 'success');
     } catch (err: any) {
@@ -459,12 +476,14 @@ export default function App() {
         | { type: 'DAILY_ARTIC'; data: DailyCheckArtic }
         | { type: 'BACKLOG'; data: BacklogItem }
         | { type: 'ACTIVITY'; data: AddActivityItem }
+        | { type: 'MOL'; data: MOLRecord }
     ) => {
       if (!checkPermission(moduleId, 'export')) return;
+      const unitLabel = reportData.type === 'MOL' ? reportData.data.cn : reportData.data.codeUnit;
       logCurrentUserActivity({
         actionType: 'EXPORT_PDF',
         module: reportData.type,
-        description: `Buka Cetak / Simpan PDF ${reportData.type} unit ${reportData.data.codeUnit} (${reportData.data.id})`,
+        description: `Buka Cetak / Simpan PDF ${reportData.type} unit ${unitLabel} (${reportData.data.id})`,
       });
       setPrintableReport(reportData);
     },
@@ -509,6 +528,7 @@ export default function App() {
         setDailyArticList(getDailyArticList());
         setBacklogs(getBacklogs());
         setActivities(getActivities());
+        setMolList(getMolList());
         setDeleteDialog(prev => ({ ...prev, isOpen: false }));
         logCurrentUserActivity({
           actionType: 'DELETE',
@@ -791,6 +811,47 @@ export default function App() {
     });
   };
 
+  // MOL Handlers
+  const handleSaveMol = async (item: MOLRecord) => {
+    const isEdit = !!editingMolItem;
+    if (editingMolItem) {
+      const updated = await updateMolRecord(item);
+      setMolList([...updated]);
+    } else {
+      const updated = await addMolRecord(item);
+      setMolList([...updated]);
+    }
+    setEditingMolItem(item);
+    logCurrentUserActivity({
+      actionType: isEdit ? 'UPDATE' : 'CREATE',
+      module: 'MOL',
+      description: `${isEdit ? 'Edit' : 'Input'} MOL ${item.id} CN ${item.cn} (NOTIF/MO: ${item.notifMo}, ${item.parts.length} Part)`,
+    });
+    triggerBackgroundPush();
+  };
+
+  const handleDeleteMol = (item: MOLRecord) => {
+    if (!checkPermission('mol', 'delete')) return;
+    setDeleteDialog({
+      isOpen: true,
+      title: 'Hapus Permanen Data MOL?',
+      message: `Apakah Anda yakin ingin menghapus Mechanic Order List untuk CN ${item.cn} (NOTIF/MO: ${item.notifMo}) secara permanen dari sistem dan Google Sheet?`,
+      itemName: `${item.id} - ${item.cn} (MO: ${item.notifMo})`,
+      onConfirm: async () => {
+        const updated = await deleteMolRecord(item.id);
+        setMolList([...updated]);
+        setDeleteDialog(prev => ({ ...prev, isOpen: false }));
+        logCurrentUserActivity({
+          actionType: 'DELETE',
+          module: 'MOL',
+          description: `Hapus permanen MOL ${item.id} CN ${item.cn} (MO: ${item.notifMo})`,
+        });
+        showToast(`MOL ${item.cn} (${item.notifMo}) berhasil dihapus secara permanen!`, 'info');
+        triggerBackgroundPush();
+      },
+    });
+  };
+
   // Open Edit Modals with guaranteed freshest updated data from current state
   const handleOpenEditDailyRigid = (item: DailyCheckRigid) => {
     const modId: AppModuleId =
@@ -850,6 +911,14 @@ export default function App() {
     setEditingActivityItem(latest);
     setSelectedUnitForActivity(latest.codeUnit);
     setIsActivityModalOpen(true);
+  };
+
+  const handleOpenEditMol = (item: MOLRecord) => {
+    if (!checkPermission('mol', 'edit')) return;
+    const latest = getMolList().find(m => m.id === item.id) || molList.find(m => m.id === item.id) || item;
+    setEditingMolItem(latest);
+    setSelectedUnitForMol(latest.cn);
+    setIsMolModalOpen(true);
   };
 
   // Detail View Handlers for all modules
@@ -960,6 +1029,25 @@ export default function App() {
     });
   };
 
+  const handleViewMol = (item: MOLRecord) => {
+    const currentItem = molList.find(m => m.id === item.id) || item;
+    setDetailViewItem({
+      isOpen: true,
+      type: 'MOL',
+      title: `Mechanic Order List: ${currentItem.cn}`,
+      subtitle: `NOTIF/MO: ${currentItem.notifMo} | HM: ${currentItem.hm.toLocaleString()} | DATE: ${currentItem.date}`,
+      data: currentItem,
+      onEdit: () => {
+        setDetailViewItem(null);
+        handleOpenEditMol(currentItem);
+      },
+      onPrint: () => {
+        setDetailViewItem(null);
+        handleOpenPrintableReport('mol', { type: 'MOL', data: currentItem });
+      },
+    });
+  };
+
   const handleViewUnit = (unit: CodeUnit) => {
     const currentUnit = codeUnits.find(u => u.id === unit.id || u.codeUnit === unit.codeUnit) || unit;
     setDetailViewItem({
@@ -1025,6 +1113,7 @@ export default function App() {
           activeBacklogCount={activeBacklogCount}
           activitiesCount={activities.length}
           openBapCount={openBapCount}
+          molCount={molList.length}
           codeUnitsCount={codeUnits.length}
         />
       )}
@@ -1060,6 +1149,7 @@ export default function App() {
           dailyRigidList={dailyRigidList}
           dailyArticList={dailyArticList}
           activities={activities}
+          molList={molList}
           onNavigateToTab={navigateToTabSafely}
         />
 
@@ -1261,6 +1351,26 @@ export default function App() {
                   {openBapCount}
                 </span>
               )}
+            </button>
+          )}
+
+          {/* MOL */}
+          {canAccessModule('mol', isAdmin) && (
+            <button
+              onClick={() => navigateToTabSafely('mol')}
+              className={`px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap flex items-center space-x-1.5 transition ${
+                activeTab === 'mol'
+                  ? 'bg-amber-500 text-slate-950 shadow-md shadow-amber-500/20'
+                  : 'bg-slate-800/60 hover:bg-slate-800 text-slate-300'
+              }`}
+            >
+              <ClipboardList className="w-3.5 h-3.5" />
+              <span>{settings.modules.mol?.label || 'MOL'}</span>
+              <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-mono ${
+                activeTab === 'mol' ? 'bg-slate-950/20 text-slate-950' : 'bg-slate-700 text-slate-300'
+              }`}>
+                {molList.length}
+              </span>
             </button>
           )}
 
@@ -1652,6 +1762,24 @@ export default function App() {
           />
         )}
 
+        {/* MOL (MECHANIC ORDER LIST) */}
+        {activeTab === 'mol' && (
+          <MolView
+            molList={molList}
+            units={codeUnits}
+            onOpenCreate={() => {
+              if (!checkPermission('mol', 'create')) return;
+              setSelectedUnitForMol('');
+              setEditingMolItem(null);
+              setIsMolModalOpen(true);
+            }}
+            onViewItem={handleViewMol}
+            onEditItem={handleOpenEditMol}
+            onDeleteItem={handleDeleteMol}
+            onPrintPreview={item => handleOpenPrintableReport('mol', { type: 'MOL', data: item })}
+          />
+        )}
+
         {/* MASTER CODE UNIT */}
         {activeTab === 'units' && (
           <UnitsView
@@ -1717,6 +1845,7 @@ export default function App() {
             dailyArticList={dailyArticList}
             backlogs={backlogs}
             activities={activities}
+            molList={molList}
             sheetsConfig={sheetsConfig}
             onOpenSheetsModal={() => setIsSheetsModalOpen(true)}
             onPullData={handlePullData}
@@ -1742,6 +1871,7 @@ export default function App() {
         qa7RigidCount={qa7RigidCount}
         qa1ArticCount={qa1ArticCount}
         qa7ArticCount={qa7ArticCount}
+        molCount={molList.length}
       />
 
       {/* -------------------- MODALS -------------------- */}
@@ -1847,6 +1977,20 @@ export default function App() {
         initialCodeUnit={selectedUnitForActivity}
         itemToEdit={editingActivityItem}
         onSave={handleSaveActivity}
+      />
+
+      {/* 4b. Modal MOL (Mechanic Order List) */}
+      <MolModal
+        isOpen={isMolModalOpen}
+        onClose={() => {
+          setIsMolModalOpen(false);
+          setEditingMolItem(null);
+        }}
+        units={codeUnits}
+        initialCn={selectedUnitForMol}
+        itemToEdit={editingMolItem}
+        onSave={handleSaveMol}
+        onPrintPreview={item => handleOpenPrintableReport('mol', { type: 'MOL', data: item })}
       />
 
       {/* 5. Modal BAP */}

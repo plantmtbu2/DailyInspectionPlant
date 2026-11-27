@@ -6,7 +6,7 @@
  * 3. Always appear immediately when opening Edit Data across page reloads
  */
 
-export type PhotoEntityType = 'BACKLOG' | 'ACTIVITY';
+export type PhotoEntityType = 'BACKLOG' | 'ACTIVITY' | 'MOL';
 
 interface VaultPhotoRecord {
   key: string;

@@ -47,6 +47,7 @@ import {
   getDailyArticList,
   getBacklogs,
   getActivities,
+  getMolList,
   replaceEntireDataset,
 } from '../services/storageService';
 
@@ -199,6 +200,7 @@ export const GoogleSheetModal: React.FC<GoogleSheetModalProps> = ({
         dailyArticList: getDailyArticList(),
         backlogs: getBacklogs(),
         activities: getActivities(),
+        molList: getMolList(),
       });
 
       setSyncStatus('Google Sheet BERHASIL terhubung permanen! Aktif 24/7 tanpa perlu login ulang.');
@@ -263,6 +265,7 @@ export const GoogleSheetModal: React.FC<GoogleSheetModalProps> = ({
           dailyArticList: getDailyArticList(),
           backlogs: getBacklogs(),
           activities: getActivities(),
+          molList: getMolList(),
         });
         setSyncStatus('Google Sheet berhasil ditautkan dan tersinkronisasi!');
       } else {
@@ -297,7 +300,7 @@ export const GoogleSheetModal: React.FC<GoogleSheetModalProps> = ({
     try {
       setLoading(true);
       setError(null);
-      setSyncStatus('Sedang membuat Google Spreadsheet baru & menyiapkan 6 tab...');
+      setSyncStatus('Sedang membuat Google Spreadsheet baru & menyiapkan 7 tab...');
       const newConfig = await createMaintenanceSpreadsheet('FleetCheck_Plant2_Maintenance');
 
       await pushAllDataToGoogleSheet({
@@ -307,6 +310,7 @@ export const GoogleSheetModal: React.FC<GoogleSheetModalProps> = ({
         dailyArticList: getDailyArticList(),
         backlogs: getBacklogs(),
         activities: getActivities(),
+        molList: getMolList(),
       });
 
       onConfigUpdated(newConfig);
@@ -353,6 +357,7 @@ export const GoogleSheetModal: React.FC<GoogleSheetModalProps> = ({
         dailyArticList: getDailyArticList(),
         backlogs: getBacklogs(),
         activities: getActivities(),
+        molList: getMolList(),
       });
 
       setSyncStatus('Semua data berhasil terkirim dan tersimpan rapi di Google Sheet!');
@@ -379,7 +384,7 @@ export const GoogleSheetModal: React.FC<GoogleSheetModalProps> = ({
       }
 
       setSyncStatus(
-        `Berhasil menarik data: ${pulledData.codeUnits.length} Unit, ${pulledData.bapList.length} BAP, ${pulledData.dailyRigidList.length} Rigid, ${pulledData.dailyArticList.length} Artic, ${pulledData.backlogs.length} Backlog, ${pulledData.activities.length} Aktivitas.`
+        `Berhasil menarik data: ${pulledData.codeUnits.length} Unit, ${pulledData.bapList.length} BAP, ${pulledData.dailyRigidList.length} Rigid, ${pulledData.dailyArticList.length} Artic, ${pulledData.backlogs.length} Backlog, ${pulledData.activities.length} Aktivitas, ${pulledData.molList?.length ?? 0} MOL.`
       );
     } catch (err: any) {
       setError(err.message || 'Gagal menarik data dari Google Sheet.');
@@ -740,7 +745,7 @@ export const GoogleSheetModal: React.FC<GoogleSheetModalProps> = ({
           {activeTab === 'oauth' && (
             <div className="space-y-3.5">
               <div className="p-3 bg-slate-800/40 rounded-xl border border-slate-800 text-[11px] text-slate-300 leading-relaxed">
-                Hubungkan langsung akun Google untuk membuat spreadsheet baru secara otomatis dengan seluruh 6 tab yang siap pakai:
+                Hubungkan langsung akun Google untuk membuat spreadsheet baru secara otomatis dengan seluruh 7 tab (termasuk MOL) yang siap pakai:
               </div>
 
               {/* Login Button */}

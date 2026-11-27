@@ -209,3 +209,27 @@ export interface UserActivityLog {
   jam: string; // HH:mm:ss
   timestamp: string; // ISO string
 }
+
+export interface MOLPartItem {
+  id: string;
+  partName: string;
+  partNumber: string;
+  jumlah: number | string;
+}
+
+export interface MOLRecord {
+  id: string;
+  cn: string;
+  hm: number;
+  date: string; // YYYY-MM-DD
+  notifMo: string;
+  moDescription: string;
+  originators: string[];
+  mechanics: string[];
+  parts: MOLPartItem[];
+  photoUrl?: string;
+  photoUrls?: string[];
+  syncedToSheets?: boolean;
+  createdAt: string;
+}
+

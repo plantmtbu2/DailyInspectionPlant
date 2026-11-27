@@ -24,8 +24,9 @@ import {
   Monitor,
   MonitorSmartphone,
   Check,
+  ClipboardList,
 } from 'lucide-react';
-import { GoogleSheetsConfig, CodeUnit, BacklogItem, BAPRecord, DailyCheckRigid, DailyCheckArtic, AddActivityItem } from '../types';
+import { GoogleSheetsConfig, CodeUnit, BacklogItem, BAPRecord, DailyCheckRigid, DailyCheckArtic, AddActivityItem, MOLRecord } from '../types';
 import { ActiveTab } from './BottomNav';
 import { useTheme } from '../context/ThemeContext';
 import { useAuth } from '../context/AuthContext';
@@ -51,6 +52,7 @@ interface HeaderProps {
   dailyRigidList?: DailyCheckRigid[];
   dailyArticList?: DailyCheckArtic[];
   activities?: AddActivityItem[];
+  molList?: MOLRecord[];
   onNavigateToTab?: (tab: ActiveTab) => void;
 }
 
@@ -67,6 +69,7 @@ export const Header: React.FC<HeaderProps> = ({
   dailyRigidList = [],
   dailyArticList = [],
   activities = [],
+  molList = [],
   onNavigateToTab,
 }) => {
   const { theme, toggleTheme } = useTheme();
@@ -171,13 +174,26 @@ export const Header: React.FC<HeaderProps> = ({
       )
     : [];
 
+  const matchedMols = q
+    ? molList.filter(
+        item =>
+          item.cn.toLowerCase().includes(q) ||
+          item.notifMo.toLowerCase().includes(q) ||
+          item.moDescription.toLowerCase().includes(q) ||
+          item.originators.some(o => o.toLowerCase().includes(q)) ||
+          item.mechanics.some(m => m.toLowerCase().includes(q)) ||
+          item.parts.some(p => p.partName.toLowerCase().includes(q) || p.partNumber.toLowerCase().includes(q))
+      )
+    : [];
+
   const totalResults =
     matchedUnits.length +
     matchedBacklogs.length +
     matchedBap.length +
     matchedRigid.length +
     matchedArtic.length +
-    matchedActivities.length;
+    matchedActivities.length +
+    matchedMols.length;
 
   const handleSelectResult = (tab: ActiveTab) => {
     if (onNavigateToTab) {
@@ -431,6 +447,35 @@ export const Header: React.FC<HeaderProps> = ({
                       </div>
                       <span className="text-[9px] px-2 py-0.5 rounded-full font-bold uppercase bg-emerald-500/20 text-emerald-300">
                         {item.status}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              {/* MOL Results */}
+              {matchedMols.length > 0 && (
+                <div className="space-y-1">
+                  <div className="text-[10px] font-bold text-amber-400 uppercase px-2.5 flex items-center space-x-1">
+                    <ClipboardList className="w-3 h-3" />
+                    <span>Mechanic Order List ({matchedMols.length})</span>
+                  </div>
+                  {matchedMols.slice(0, 3).map((item, idx) => (
+                    <button
+                      key={`search-mol-${item.id}-${idx}`}
+                      onClick={() => handleSelectResult('mol')}
+                      className="w-full text-left px-2.5 py-2 hover:bg-slate-800/80 rounded-xl flex items-center justify-between transition group"
+                    >
+                      <div className="min-w-0 pr-2">
+                        <span className="font-mono font-bold text-white group-hover:text-amber-400">
+                          {item.cn}
+                        </span>
+                        <span className="text-slate-300 text-[11px] ml-2 truncate block sm:inline">
+                          MO: {item.notifMo} • {item.moDescription}
+                        </span>
+                      </div>
+                      <span className="text-[9px] px-2 py-0.5 rounded-full font-bold uppercase bg-amber-500/20 text-amber-300 shrink-0">
+                        {item.parts.length} Part
                       </span>
                     </button>
                   ))}

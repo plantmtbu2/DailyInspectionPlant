@@ -24,6 +24,7 @@ import {
   FileWarning,
   MessageSquare,
   Users,
+  ClipboardList,
 } from 'lucide-react';
 import { BacklogItem, AddActivityItem } from '../types';
 import { PhotoPreviewModal } from './PhotoPreviewModal';
@@ -34,6 +35,7 @@ import {
   formatBAPWhatsApp,
   formatBacklogWhatsApp,
   formatActivityWhatsApp,
+  formatMolWhatsApp,
   shareToWhatsApp,
   getUnitBacklogAndActivityPhotos,
 } from '../utils/whatsappFormatter';
@@ -44,7 +46,7 @@ interface DetailViewModalProps {
   title: string;
   subtitle?: string;
   data: any;
-  type: 'RIGID' | 'ARTIC' | 'BAP' | 'BACKLOG' | 'ACTIVITY' | 'UNIT';
+  type: 'RIGID' | 'ARTIC' | 'BAP' | 'BACKLOG' | 'ACTIVITY' | 'MOL' | 'UNIT';
   onPrint?: () => void;
   onEdit?: () => void;
   onOpenPhotoPreview?: (urls: string[], index: number) => void;
@@ -84,7 +86,7 @@ export const DetailViewModal: React.FC<DetailViewModalProps> = ({
       ? [data.photoUrl]
       : [];
 
-  const unitCode = data.codeUnit || data.id || '';
+  const unitCode = data.codeUnit || data.cn || data.id || '';
   const linkedBacklogs = unitCode
     ? allBacklogs.filter(
         b => b.codeUnit && b.codeUnit.trim().toUpperCase() === unitCode.trim().toUpperCase()
@@ -119,6 +121,8 @@ export const DetailViewModal: React.FC<DetailViewModalProps> = ({
                 <AlertOctagon className="w-5 h-5" />
               ) : type === 'ACTIVITY' ? (
                 <Wrench className="w-5 h-5" />
+              ) : type === 'MOL' ? (
+                <ClipboardList className="w-5 h-5" />
               ) : (
                 <Gauge className="w-5 h-5" />
               )}
@@ -127,7 +131,7 @@ export const DetailViewModal: React.FC<DetailViewModalProps> = ({
               <div className="flex items-center space-x-2">
                 <h2 className="text-base sm:text-lg font-syne font-extrabold uppercase text-[#f2efeb]">{title}</h2>
                 <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-[rgba(250,204,21,0.1)] text-[#facc15] border border-[#facc15]/30 font-bold">
-                  {data.id || data.codeUnit}
+                  {data.id || data.codeUnit || data.cn}
                 </span>
               </div>
               {subtitle && <p className="text-xs font-mono text-[rgba(242,239,235,0.5)] mt-0.5">{subtitle}</p>}
@@ -146,13 +150,19 @@ export const DetailViewModal: React.FC<DetailViewModalProps> = ({
           {/* Metadata Grid */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-[#111113] p-3.5 rounded border border-[rgba(242,239,235,0.1)]">
             <div>
-              <span className="text-slate-400 text-[10px] block uppercase font-semibold">Code Unit</span>
-              <strong className="text-white text-sm font-mono tracking-wide">{data.codeUnit || data.id || '-'}</strong>
+              <span className="text-slate-400 text-[10px] block uppercase font-semibold">
+                {type === 'MOL' ? 'CN (Code Unit)' : 'Code Unit'}
+              </span>
+              <strong className="text-white text-sm font-mono tracking-wide">{data.codeUnit || data.cn || data.id || '-'}</strong>
             </div>
 
             <div>
-              <span className="text-slate-400 text-[10px] block uppercase font-semibold">EGI / Brand</span>
-              <span className="text-slate-200 font-semibold">{data.egi || data.brand || data.tipeAlat || '-'}</span>
+              <span className="text-slate-400 text-[10px] block uppercase font-semibold">
+                {type === 'MOL' ? 'NOTIF / MO' : 'EGI / Brand'}
+              </span>
+              <span className="text-slate-200 font-semibold font-mono">
+                {type === 'MOL' ? (data.notifMo || '-') : (data.egi || data.brand || data.tipeAlat || '-')}
+              </span>
             </div>
 
             <div>
@@ -166,14 +176,14 @@ export const DetailViewModal: React.FC<DetailViewModalProps> = ({
                     : 'bg-amber-500/20 text-amber-300 border-amber-500/30'
                 }`}
               >
-                {data.status || data.statusUnit || 'ACTIVE'}
+                {data.status || data.statusUnit || (type === 'MOL' ? 'MECHANIC ORDER LIST' : 'ACTIVE')}
               </span>
             </div>
 
-            {(data.tanggal || data.tanggalTemuan) && (
+            {(data.tanggal || data.tanggalTemuan || data.date) && (
               <div>
                 <span className="text-slate-400 text-[10px] block uppercase font-semibold">Tanggal</span>
-                <span className="font-mono text-slate-200">{data.tanggal || data.tanggalTemuan}</span>
+                <span className="font-mono text-slate-200">{data.tanggal || data.tanggalTemuan || data.date}</span>
               </div>
             )}
 
@@ -410,6 +420,78 @@ export const DetailViewModal: React.FC<DetailViewModalProps> = ({
             </div>
           )}
 
+          {/* SECTION: MOL MODULE SPECIFIC CONTENT */}
+          {type === 'MOL' && (
+            <div className="space-y-3">
+              <div className="bg-slate-850 p-3.5 rounded-xl border border-slate-800 space-y-1.5">
+                <span className="text-[10px] text-amber-400 font-bold block uppercase">
+                  MO DESCRIPTION
+                </span>
+                <p className="text-white text-xs leading-relaxed whitespace-pre-line">{data.moDescription || '-'}</p>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="bg-slate-850 p-3 rounded-xl border border-slate-800 space-y-1.5">
+                  <span className="text-[10px] text-sky-400 font-bold block uppercase">
+                    ORIGINATOR ({data.originators?.length || 0})
+                  </span>
+                  <div className="space-y-1 font-mono text-xs text-slate-200">
+                    {(data.originators || []).map((orig: string, idx: number) => (
+                      <div key={idx}>
+                        {idx + 1}. {orig}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="bg-slate-850 p-3 rounded-xl border border-slate-800 space-y-1.5">
+                  <span className="text-[10px] text-emerald-400 font-bold block uppercase">
+                    MECHANIC ({data.mechanics?.length || 0})
+                  </span>
+                  <div className="space-y-1 font-mono text-xs text-slate-200">
+                    {(data.mechanics || []).map((mech: string, idx: number) => (
+                      <div key={idx}>
+                        {idx + 1}. {mech}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              <div className="bg-slate-850 p-3 rounded-xl border border-slate-800 space-y-2">
+                <span className="text-[10px] text-amber-400 font-bold block uppercase">
+                  PART LIST ({data.parts?.length || 0} Item)
+                </span>
+                <div className="space-y-1.5">
+                  {(data.parts || []).map((p: any, pIdx: number) => (
+                    <div
+                      key={p.id || pIdx}
+                      className="p-2 bg-slate-950 rounded-lg border border-slate-800 flex items-center justify-between text-xs font-mono"
+                    >
+                      <div className="min-w-0 pr-2">
+                        <span className="text-amber-400 font-bold mr-2">{pIdx + 1}.</span>
+                        <span className="text-white font-semibold">{p.partName || '-'}</span>
+                        <span className="text-slate-400 ml-2">({p.partNumber || '-'})</span>
+                      </div>
+                      <span className="bg-slate-800 text-amber-300 px-2 py-0.5 rounded font-bold shrink-0">
+                        Qty: {p.jumlah}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <div className="bg-slate-850 p-3 rounded-xl border border-slate-800 flex items-center justify-between font-mono text-xs">
+                <span className="text-slate-300 font-semibold">
+                  {displayPhotos.length > 0
+                    ? `Lampiran Foto MOL: ${displayPhotos.length} Foto`
+                    : 'MECHANIC ORDER LIST'}
+                </span>
+                <span className="text-amber-400 font-bold">TERIMA KASIH</span>
+              </div>
+            </div>
+          )}
+
           {/* SECTION: LINKED BACKLOGS FOR RIGID, ARTIC, OR UNIT (BISA DILIHAT DAN DIUBAH) */}
           {(type === 'RIGID' || type === 'ARTIC' || type === 'UNIT') && (
             <div className="bg-slate-850/90 border border-amber-500/30 rounded-xl p-3.5 space-y-2.5">
@@ -551,6 +633,8 @@ export const DetailViewModal: React.FC<DetailViewModalProps> = ({
                         ? formatBAPWhatsApp(data)
                         : type === 'BACKLOG'
                         ? formatBacklogWhatsApp(data)
+                        : type === 'MOL'
+                        ? formatMolWhatsApp(data)
                         : formatActivityWhatsApp(data);
                     shareToWhatsApp(message, {
                       photoUrls: displayPhotos,
@@ -574,6 +658,8 @@ export const DetailViewModal: React.FC<DetailViewModalProps> = ({
                         ? formatBAPWhatsApp(data)
                         : type === 'BACKLOG'
                         ? formatBacklogWhatsApp(data)
+                        : type === 'MOL'
+                        ? formatMolWhatsApp(data)
                         : formatActivityWhatsApp(data);
                     setGroupShareData({
                       title,
